@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from os import PathLike
 from pathlib import Path
 from typing import (
     Dict,
@@ -10,6 +9,7 @@ from typing import (
 )
 
 if TYPE_CHECKING:
+    from os import PathLike
     import numpy as np
     from numpy.typing import NDArray
 
@@ -66,7 +66,7 @@ def read_npy_folder(
 
 def read_annual_group(
     aperture_group: "AnnualGroupResult",
-    grids_info_folder: Union[str, PathLike[str]],
+    grids_info_folder: Union[str, "PathLike[str]"],
 ) -> "AnnualGridData":
     """Read one annual daylight aperture group.
 
@@ -111,7 +111,7 @@ def read_annual_raw(
 
 
 def read_metric_folder(
-    metric_folder: Union[str, PathLike[str]],
+    metric_folder: Union[str, "PathLike[str]"],
     extension: str,
 ) -> Dict[str, "NDArray[np.float32]"]:
     """Read one official annual metric folder.

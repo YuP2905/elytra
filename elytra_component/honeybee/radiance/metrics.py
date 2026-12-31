@@ -318,8 +318,8 @@ def uniformity_map(
     Returns:
         Uniformity ratio for each timestep.
     """
-    min_ill = daylight_ill.min(axis=0)
-    mean_ill = daylight_ill.mean(axis=0)
+    min_ill = cast("NDArray[np.float32]", daylight_ill.min(axis=0))
+    mean_ill = cast("NDArray[np.float32]", daylight_ill.mean(axis=0))
 
     return cast(
         "NDArray[np.float32]",

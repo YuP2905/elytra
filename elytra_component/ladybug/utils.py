@@ -23,7 +23,7 @@ def get_ladybug_color_hexes(
 
     colorset_names = cast(
         Tuple[LadybugColorSetName, ...],
-        get_args(LadybugColorSetName.__value__),
+        get_args(LadybugColorSetName),
     )
     cs_index = colorset_names.index(colorset_name)
     cs = Colorset()[cs_index]

@@ -1,7 +1,4 @@
 from __future__ import annotations
-
-from pathlib import Path
-from os import PathLike
 from typing import (
     Dict,
     List,
@@ -13,11 +10,12 @@ from typing import (
     Union,
     TYPE_CHECKING,
 )
-
-import numpy as np
+from pathlib import Path
 from numpy.typing import NDArray
+import numpy as np
 
 if TYPE_CHECKING:
+    from os import PathLike
     from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval
     from honeybee_energy.schedule.ruleset import ScheduleRuleset
     from honeybee_radiance.lightsource.sky import (
@@ -64,21 +62,21 @@ type ScheduleInput = Union[
     NDArray[np.float32],
     NDArray[np.float64],
     str,
-    PathLike[str],
+    "PathLike[str]",
     "HourlyContinuousCollection",
     "ScheduleRuleset",
     "ScheduleFixedInterval",
 ]
 type SimulationScheduleInput = Union[
     str,
-    PathLike[str],
+    "PathLike[str]",
     "HourlyContinuousCollection",
     "ScheduleRuleset",
     "ScheduleFixedInterval",
 ]
 type WeaInput = Union[
     str,
-    PathLike[str],
+    "PathLike[str]",
     "Wea",
 ]
 type SkyInput = Union[

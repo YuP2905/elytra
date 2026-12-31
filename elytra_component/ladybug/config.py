@@ -19,7 +19,7 @@ from ..ladybug.utils import (
 )
 
 #! Here, using ladybug's epw map is a temporary solution
-#! until I have my own map(EyuHub/map)
+#! until I have my own map(YupengHub/map)
 _DEFAULT_EPW_MAP_URL = "https://www.ladybug.tools/epwmap/"
 
 

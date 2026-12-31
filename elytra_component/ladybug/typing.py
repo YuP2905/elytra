@@ -66,7 +66,8 @@ type DataInterval = Literal[
     "monthly-per-hour",
 ]
 
-type LadybugColorSetName = Literal[
+# Without "type", get_args() can read the names from it.
+LadybugColorSetName = Literal[
     "Original Ladybug",
     "Nuanced Ladybug",
     "Multi-colored Ladybug",

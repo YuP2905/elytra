@@ -13,7 +13,7 @@ from ...ladybug.typing import (
 DEFAULT_COLORSET_INDEX = 0
 LADYBUG_COLORSET_NAMES = cast(
     Tuple[LadybugColorSetName, ...],
-    get_args(LadybugColorSetName.__value__)
+    get_args(LadybugColorSetName)
 )
 DEFAULT_COLORSET = LADYBUG_COLORSET_NAMES[DEFAULT_COLORSET_INDEX]
 

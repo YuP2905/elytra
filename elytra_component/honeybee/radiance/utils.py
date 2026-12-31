@@ -1,5 +1,4 @@
 from __future__ import annotations
-from os import PathLike
 from pathlib import Path
 from typing import (
     Dict,
@@ -8,6 +7,7 @@ from typing import (
     TYPE_CHECKING,
 )
 if TYPE_CHECKING:
+    from os import PathLike
     from numpy.typing import NDArray
     from .typing import (
         RadianceOptionTuple,
@@ -35,7 +35,7 @@ def option_values(
     }
 
 def load_npy(
-    npy_file: Union[str, PathLike[str]],
+    npy_file: Union[str, "PathLike[str]"],
 ) -> "NDArray[np.float32]":
     """Load one Radiance result matrix from a ``.npy`` file.
 
@@ -69,7 +69,7 @@ def load_npy(
 
 
 def load_sun_up_hours(
-    sun_up_hours_file: Union[str, PathLike[str]],
+    sun_up_hours_file: Union[str, "PathLike[str]"],
 ) -> "NDArray[np.int64]":
     """Load sun-up HOY indices from annual daylight results.
 

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from os import PathLike
 from pathlib import Path
 from typing import (
     Dict,
@@ -14,6 +13,7 @@ from typing import (
 import numpy as np
 
 if TYPE_CHECKING:
+    from os import PathLike
     from numpy.typing import NDArray
 
     from ..typing import SensorGridInfo
@@ -41,7 +41,7 @@ def check_sensor_count(
 
 
 def load_res(
-    res_file: Union[str, PathLike[str]],
+    res_file: Union[str, "PathLike[str]"],
 ) -> "NDArray[np.float32]":
     """Load one Radiance ``.res`` file as a one-dimensional float array.
 
@@ -174,7 +174,7 @@ def load_grid_res(
 
 
 def read_res_folder(
-    result_folder: Union[str, PathLike[str]],
+    result_folder: Union[str, "PathLike[str]"],
 ) -> Dict[str, "NDArray[np.float32]"]:
     """Read one Radiance result folder keyed by sensor grid identifier.
 

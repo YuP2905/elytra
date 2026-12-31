@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from os import PathLike
-from pathlib import Path
+# from pathlib import Path
 from typing import (
     Dict,
     Union,
@@ -9,6 +8,7 @@ from typing import (
 )
 
 if TYPE_CHECKING:
+    from os import PathLike
     import numpy as np
     from numpy.typing import NDArray
 
@@ -20,7 +20,7 @@ from .common import (
 
 
 def read_pit_folder(
-    result_folder: Union[str, PathLike[str]],
+    result_folder: Union[str, "PathLike[str]"],
 ) -> Dict[str, "NDArray[np.float32]"]:
     """Read one point-in-time result folder.
 

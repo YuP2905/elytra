@@ -1,4 +1,7 @@
 from __future__ import annotations
-from typing import Tuple
 
-__all__: Tuple[str, ...] = ()
+from .config import configure_runtime
+
+__all__ = (
+    "configure_runtime",
+)

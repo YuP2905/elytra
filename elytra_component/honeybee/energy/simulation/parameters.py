@@ -35,15 +35,13 @@ from ladybug.dt import (
     DateTime,
 )
 from pathlib import Path
-from logging import getLogger
 
+from ....logger import logger
 from ..config import (
     EFF_STANDARDS,
     SOLAR_DISTRIBUTIONS,
 )
 
-
-LOGGER = getLogger(__name__)
 
 def load_measure(
     measure_path: Union[str, "PathLike[str]"],
@@ -296,7 +294,7 @@ def sizing_parameter(
     if eff_standard is not None and (
         heating_fac is not None or cooling_fac is not None
     ):
-        LOGGER.warning(
+        logger.warning(
             "Applying an ASHRAE efficiency standard requires the use of "
             "a heating factor of 1.25 and a cooling factor of 1.15. "
             "The input heating_fac and cooling_fac may be ignored during "

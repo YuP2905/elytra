@@ -1,22 +1,27 @@
 from __future__ import annotations
 
-from contextlib import contextmanager
+import ast
+from collections import Counter
+import logging
 import os
 from os import PathLike
 from pathlib import Path
+import re
+from shutil import rmtree, which
+from sysconfig import get_path
 from typing import (
+    Callable,
     Dict,
-    Iterator,
+    NoReturn,
     Optional,
     List,
+    Tuple,
     Union,
     cast,
     TYPE_CHECKING,
 )
 
 if TYPE_CHECKING:
-    from lbt_recipes.settings import RecipeSettings
-
     from ..typing import (
         AnnualGroupResult,
         AnnualIrradianceResult,
@@ -32,9 +37,15 @@ if TYPE_CHECKING:
         WeaInput,
     )
 
+from honeybee_radiance.config import folders as radiance_folders
 from ladybug.wea import Wea
 from lbt_recipes.recipe import Recipe
+from lbt_recipes.settings import RecipeSettings
+from lbt_recipes.version import check_radiance_date
+from tqdm import tqdm
 
+from ...core.config import recipe_environment
+from ...core.engine import run_engine
 from ..config import (
     DEFAULT_ANNUAL_DAYLIGHT_RADIANCE_PARAMETERS,
     DEFAULT_ANNUAL_DAYLIGHT_THRESHOLDS,
@@ -44,30 +55,79 @@ from ..config import (
     DEFAULT_POINT_IN_TIME_GRID_RADIANCE_PARAMETERS,
 )
 
+# Upstream prefers the queenbee of the Ladybug Tools installation, which runs the
+# recipes with other package versions than this environment.
+_QUEENBEE_PATH = which(os.path.join(get_path("scripts"), "queenbee"))
 
-@contextmanager
-def _suppress_stdout_stderr() -> Iterator[None]:
-    """Suppress native stdout and stderr emitted by recipe runners.
+
+_STEP = re.compile(r"(Started|\.\.\.finished) running (\w+)")
+
+
+def _step_count(
+    recipe_folder: Path,
+) -> int:
+    """Count the steps of a recipe before it runs.
+
+    Args:
+        recipe_folder: Folder with the Python files of the recipe.
+
+    Returns:
+        Number of steps that run a program. The others only contain such steps.
+    """
+    steps = {
+        node.name
+        for file in recipe_folder.rglob("*.py")
+        for node in ast.parse(file.read_text(encoding="utf-8")).body
+        if isinstance(node, ast.ClassDef)
+        and any(
+            isinstance(method, ast.FunctionDef) and method.name == "command"
+            for method in node.body
+        )
+    }
+    return len(steps)
+
+
+def _recipe_progress() -> Callable[["tqdm[NoReturn]", str], Tuple[int, str]]:
+    """Create the function that follows the steps of a recipe.
+
+    A recipe divides the sensors into parts, and runs some steps once for each part.
+    Such a step counts as far as its parts are finished.
 
     Args:
         None.
 
     Returns:
-        Iterator context where file descriptors 1 and 2 point to ``os.devnull``.
+        Function that updates a progress bar for a line that a recipe prints. It
+        returns the level and the text of the message for the log.
     """
-    stdout_fd = os.dup(1)
-    stderr_fd = os.dup(2)
+    started: "Counter[str]" = Counter()
+    finished: "Counter[str]" = Counter()
 
-    with open(os.devnull, "w") as devnull:
-        try:
-            os.dup2(devnull.fileno(), 1)
-            os.dup2(devnull.fileno(), 2)
-            yield
-        finally:
-            os.dup2(stdout_fd, 1)
-            os.dup2(stderr_fd, 2)
-            os.close(stdout_fd)
-            os.close(stderr_fd)
+    def read_line(bar: "tqdm[NoReturn]", line: str) -> Tuple[int, str]:
+        # Most lines start with the date, the time, and INFO.
+        text = line.split(" INFO: ", 1)[-1]
+        step = _STEP.match(text)
+        if step is None:
+            return logging.DEBUG, text
+        (started if step[1] == "Started" else finished)[step[2]] += 1
+
+        done = round(sum(finished[name] / started[name] for name in started), 1)
+        # Another part can start after the first ones finish, so never go back.
+        bar.n = max(bar.n, int(done) if done.is_integer() else done)
+        running = ", ".join(
+            name if started[name] == 1 else f"{name} {finished[name]}/{started[name]}"
+            for name in started
+            if finished[name] < started[name]
+        )
+        # The name, the numbers, and a short bar need 60 characters.
+        width = cast(Optional[int], bar.format_dict["ncols"]) or 120
+        space = max(width - 60, 3)
+        if len(running) > space:
+            running = f"{running[:space - 3]}..."
+        bar.set_postfix_str(running, refresh=False)
+        return logging.INFO, text
+
+    return read_line
 
 
 def _recipe_output_path(
@@ -129,45 +189,92 @@ def _res_files(
 
 def _run_recipe(
     recipe: Recipe,
-    settings: Optional["RecipeSettings"],
+    settings: Optional[RecipeSettings],
     *,
+    folder: Optional[Union[str, "PathLike[str]"]],
     radiance_check: bool,
     silent: bool,
+    leave: Optional[bool],
 ) -> Path:
     """Run one lbt-recipes recipe and return its project folder.
+
+    This does the same as ``Recipe.run``, which cannot show a progress bar.
 
     Args:
         recipe: Recipe with all required input values assigned.
         settings: lbt-recipes run settings.
+        folder: Recipe project folder. It has priority over the one in the settings.
         radiance_check: Run Radiance dependency checks.
-        silent: Suppress recipe process output.
+        silent: Hide the log messages. The progress bar stays.
+        leave: Whether the finished progress bar stays.
 
     Returns:
         Recipe project folder.
     """
-    if silent:
-        with _suppress_stdout_stderr():
-            return Path(
-                cast(
-                    str,
-                    recipe.run(
-                        settings,
-                        radiance_check=radiance_check,
-                        silent=silent,
-                    ),
-                )
-            )
-
-    return Path(
-        cast(
-            str,
-            recipe.run(
-                settings,
-                radiance_check=radiance_check,
-                silent=silent,
-            ),
+    if _QUEENBEE_PATH is None:
+        raise FileNotFoundError(
+            f"The program 'queenbee' was not found in '{get_path('scripts')}'."
         )
+    if radiance_check:
+        check_radiance_date()
+    if settings is None:
+        settings = RecipeSettings()
+    if folder is None:
+        folder = settings.folder
+    if folder is None:
+        folder = cast(str, recipe.default_project_folder)
+    name = cast(str, recipe.name)
+    workers = cast(int, settings.workers)
+
+    project_folder = Path(folder).absolute()
+    simulation_folder = _simulation_folder(recipe, project_folder)
+    if simulation_folder.is_dir() and not settings.reload_old:
+        rmtree(simulation_folder)
+    project_folder.mkdir(parents=True, exist_ok=True)
+    inputs_file = recipe.write_inputs_json(
+        str(project_folder),
+        cpu_count=workers,
     )
+
+    failure = run_engine(
+        name,
+        [
+            _QUEENBEE_PATH,
+            "local",
+            "run",
+            recipe.path,
+            str(project_folder),
+            "-i",
+            inputs_file,
+            "--workers",
+            str(workers),
+            "--env",
+            f"PATH={radiance_folders.radbin_path}",
+            "--env",
+            f"RAYPATH={radiance_folders.radlib_path}",
+            "--name",
+            simulation_folder.name,
+            *(
+                ["--debug", settings.debug_folder]
+                if settings.debug_folder is not None
+                else []
+            ),
+        ],
+        project_folder,
+        None,
+        _recipe_progress(),
+        total=_step_count(Path(cast(str, recipe.path))),
+        # The exit code is 0 even if a step fails.
+        success_text="This progress looks :)",
+        environment=recipe_environment(),
+        silent=silent,
+        leave=leave,
+    )
+    if failure is not None:
+        raise RuntimeError(
+            f"Radiance recipe '{name}' failed in '{project_folder}':\n{failure}"
+        )
+    return project_folder
 
 
 def _simulation_folder(
@@ -183,7 +290,7 @@ def _simulation_folder(
     Returns:
         Simulation folder path.
     """
-    simulation_id = recipe.simulation_id
+    simulation_id = cast(Optional[str], recipe.simulation_id)
     if simulation_id is None:
         raise RuntimeError(
             "Radiance recipe did not return a simulation id."
@@ -258,7 +365,7 @@ def _annual_groups(
 def run_annual(
     hbjson_file: Union[str, "PathLike[str]"],
     wea: "WeaInput",
-    settings: Optional["RecipeSettings"] = None,
+    settings: Optional[RecipeSettings] = None,
     north: float = 0.0,
     thresholds: str = DEFAULT_ANNUAL_DAYLIGHT_THRESHOLDS,
     schedule: Optional["SimulationScheduleInput"] = None,
@@ -266,8 +373,10 @@ def run_annual(
     radiance_parameters: str = DEFAULT_ANNUAL_DAYLIGHT_RADIANCE_PARAMETERS,
     enhanced: bool = True,
     *,
+    folder: Optional[Union[str, "PathLike[str]"]] = None,
     radiance_check: bool = True,
     silent: bool = False,
+    leave: Optional[bool] = None,
 ) -> "AnnualResult":
     """Run annual daylight grid simulation from a Honeybee model and WEA.
 
@@ -281,8 +390,12 @@ def run_annual(
         grid_filter: Sensor grid filter.
         radiance_parameters: Radiance command parameters.
         enhanced: Use the enhanced annual daylight recipe.
+        folder: Output folder. The results are in its subfolder with the name of
+            the recipe. Defaults to ``<simulation folder>/<HBJSON name>``.
         radiance_check: Run Radiance dependency checks.
-        silent: Suppress recipe process output.
+        silent: Hide the log messages. The progress bar stays.
+        leave: Whether the finished progress bar stays. ``None`` removes it only if
+            it is inside another progress bar.
 
     Returns:
         Paths and aperture group metadata for the recipe run.
@@ -337,8 +450,10 @@ def run_annual(
     project_folder = _run_recipe(
         recipe,
         settings,
+        folder=folder,
         radiance_check=radiance_check,
         silent=silent,
+        leave=leave,
     )
     simulation_folder = _simulation_folder(
         recipe,
@@ -372,13 +487,15 @@ def run_annual(
 def run_pit_grid(
     hbjson_file: Union[str, "PathLike[str]"],
     sky: "SkyInput",
-    settings: Optional["RecipeSettings"] = None,
+    settings: Optional[RecipeSettings] = None,
     metric: "PointInTimeMetric" = "illuminance",
     grid_filter: str = "*",
     radiance_parameters: str = DEFAULT_POINT_IN_TIME_GRID_RADIANCE_PARAMETERS,
     *,
+    folder: Optional[Union[str, "PathLike[str]"]] = None,
     radiance_check: bool = True,
     silent: bool = False,
+    leave: Optional[bool] = None,
 ) -> "PitResult":
     """Run point-in-time grid simulation from a Honeybee model and sky.
 
@@ -389,8 +506,12 @@ def run_pit_grid(
         metric: Point-in-time metric.
         grid_filter: Sensor grid filter.
         radiance_parameters: Radiance command parameters.
+        folder: Output folder. The results are in its subfolder with the name of
+            the recipe. Defaults to ``<simulation folder>/<HBJSON name>``.
         radiance_check: Run Radiance dependency checks.
-        silent: Suppress recipe process output.
+        silent: Hide the log messages. The progress bar stays.
+        leave: Whether the finished progress bar stays. ``None`` removes it only if
+            it is inside another progress bar.
 
     Returns:
         Paths and result file metadata for the recipe run.
@@ -426,8 +547,10 @@ def run_pit_grid(
     project_folder = _run_recipe(
         recipe,
         settings,
+        folder=folder,
         radiance_check=radiance_check,
         silent=silent,
+        leave=leave,
     )
     simulation_folder = _simulation_folder(
         recipe,
@@ -467,12 +590,14 @@ def run_pit_grid(
 
 def run_daylight_factor(
     hbjson_file: Union[str, "PathLike[str]"],
-    settings: Optional["RecipeSettings"] = None,
+    settings: Optional[RecipeSettings] = None,
     grid_filter: str = "*",
     radiance_parameters: str = DEFAULT_DAYLIGHT_FACTOR_RADIANCE_PARAMETERS,
     *,
+    folder: Optional[Union[str, "PathLike[str]"]] = None,
     radiance_check: bool = True,
     silent: bool = False,
+    leave: Optional[bool] = None,
 ) -> "DaylightFactorResult":
     """Run a daylight factor study from a Honeybee model.
 
@@ -481,8 +606,12 @@ def run_daylight_factor(
         settings: lbt-recipes run settings.
         grid_filter: Sensor grid identifier or pattern.
         radiance_parameters: Radiance command parameters.
+        folder: Output folder. The results are in its subfolder with the name of
+            the recipe. Defaults to ``<simulation folder>/<HBJSON name>``.
         radiance_check: Run Radiance dependency checks.
-        silent: Suppress recipe process output.
+        silent: Hide the log messages. The progress bar stays.
+        leave: Whether the finished progress bar stays. ``None`` removes it only if
+            it is inside another progress bar.
 
     Returns:
         Project folder, simulation folder, and daylight factor result folder.
@@ -510,8 +639,10 @@ def run_daylight_factor(
     project_folder = _run_recipe(
         recipe,
         settings,
+        folder=folder,
         radiance_check=radiance_check,
         silent=silent,
+        leave=leave,
     )
 
     try:
@@ -536,15 +667,17 @@ def run_daylight_factor(
 def run_annual_irradiance(
     hbjson_file: Union[str, "PathLike[str]"],
     wea: "WeaInput",
-    settings: Optional["RecipeSettings"] = None,
+    settings: Optional[RecipeSettings] = None,
     timestep: int = 1,
     output_type: "IrradianceOutputType" = "solar",
     north: float = 0.0,
     grid_filter: str = "*",
     radiance_parameters: str = DEFAULT_ANNUAL_IRRADIANCE_RADIANCE_PARAMETERS,
     *,
+    folder: Optional[Union[str, "PathLike[str]"]] = None,
     radiance_check: bool = True,
     silent: bool = False,
+    leave: Optional[bool] = None,
 ) -> "AnnualIrradianceResult":
     """Run annual irradiance simulation from a Honeybee model and WEA.
 
@@ -557,8 +690,12 @@ def run_annual_irradiance(
         north: North angle in degrees.
         grid_filter: Sensor grid identifier or pattern.
         radiance_parameters: Radiance command parameters.
+        folder: Output folder. The results are in its subfolder with the name of
+            the recipe. Defaults to ``<simulation folder>/<HBJSON name>``.
         radiance_check: Run Radiance dependency checks.
-        silent: Suppress recipe process output.
+        silent: Hide the log messages. The progress bar stays.
+        leave: Whether the finished progress bar stays. ``None`` removes it only if
+            it is inside another progress bar.
 
     Returns:
         Project folder, simulation folder, raw irradiance result folders,
@@ -605,8 +742,10 @@ def run_annual_irradiance(
     project_folder = _run_recipe(
         recipe,
         settings,
+        folder=folder,
         radiance_check=radiance_check,
         silent=silent,
+        leave=leave,
     )
 
     try:
@@ -651,15 +790,17 @@ def run_annual_irradiance(
 def run_cumulative_radiation(
     hbjson_file: Union[str, "PathLike[str]"],
     wea: "WeaInput",
-    settings: Optional["RecipeSettings"] = None,
+    settings: Optional[RecipeSettings] = None,
     timestep: int = 1,
     sky_density: int = 1,
     north: float = 0.0,
     grid_filter: str = "*",
     radiance_parameters: str = DEFAULT_CUMULATIVE_RADIATION_RADIANCE_PARAMETERS,
     *,
+    folder: Optional[Union[str, "PathLike[str]"]] = None,
     radiance_check: bool = True,
     silent: bool = False,
+    leave: Optional[bool] = None,
 ) -> "CumulativeRadiationResult":
     """Run cumulative radiation simulation from a Honeybee model and WEA.
 
@@ -672,8 +813,12 @@ def run_cumulative_radiation(
         north: North angle in degrees.
         grid_filter: Sensor grid identifier or pattern.
         radiance_parameters: Radiance command parameters.
+        folder: Output folder. The results are in its subfolder with the name of
+            the recipe. Defaults to ``<simulation folder>/<HBJSON name>``.
         radiance_check: Run Radiance dependency checks.
-        silent: Suppress recipe process output.
+        silent: Hide the log messages. The progress bar stays.
+        leave: Whether the finished progress bar stays. ``None`` removes it only if
+            it is inside another progress bar.
 
     Returns:
         Project folder, simulation folder, average irradiance folder, and
@@ -719,8 +864,10 @@ def run_cumulative_radiation(
     project_folder = _run_recipe(
         recipe,
         settings,
+        folder=folder,
         radiance_check=radiance_check,
         silent=silent,
+        leave=leave,
     )
 
     try:
@@ -750,13 +897,15 @@ def run_cumulative_radiation(
 def run_direct_sun_hours(
     hbjson_file: Union[str, "PathLike[str]"],
     wea: "WeaInput",
-    settings: Optional["RecipeSettings"] = None,
+    settings: Optional[RecipeSettings] = None,
     timestep: int = 1,
     north: float = 0.0,
     grid_filter: str = "*",
     *,
+    folder: Optional[Union[str, "PathLike[str]"]] = None,
     radiance_check: bool = True,
     silent: bool = False,
+    leave: Optional[bool] = None,
 ) -> "DirectSunHoursResult":
     """Run direct sun hours simulation from a Honeybee model and WEA.
 
@@ -767,8 +916,12 @@ def run_direct_sun_hours(
         timestep: Timestep of the input WEA.
         north: North angle in degrees.
         grid_filter: Sensor grid identifier or pattern.
+        folder: Output folder. The results are in its subfolder with the name of
+            the recipe. Defaults to ``<simulation folder>/<HBJSON name>``.
         radiance_check: Run Radiance dependency checks.
-        silent: Suppress recipe process output.
+        silent: Hide the log messages. The progress bar stays.
+        leave: Whether the finished progress bar stays. ``None`` removes it only if
+            it is inside another progress bar.
 
     Returns:
         Project folder, simulation folder, direct sun-hours result folder,
@@ -806,8 +959,10 @@ def run_direct_sun_hours(
     project_folder = _run_recipe(
         recipe,
         settings,
+        folder=folder,
         radiance_check=radiance_check,
         silent=silent,
+        leave=leave,
     )
 
     try:

@@ -1,11 +1,13 @@
 from __future__ import annotations
 from typing import (
+    Callable,
+    Generator,
     List,
+    NoReturn,
     Tuple,
     Dict,
     Union,
     Optional,
-    Iterator,
     Sequence,
     cast,
     TYPE_CHECKING,
@@ -26,47 +28,338 @@ from honeybee_energy.result.err import Err
 from honeybee_energy.run import (
     to_openstudio_sim_folder,
     output_energyplus_files,
-    run_idf,
-    run_osw,
+    prepare_idf_for_simulation,
 )
-from honeybee_energy.result.osw import OSW
 from honeybee_energy.simulation.parameter import SimulationParameter
 from ladybug.epw import EPW
 from ladybug.stat import STAT
 from pathlib import Path
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
+from datetime import datetime, timedelta
+from io import StringIO
+from tempfile import TemporaryDirectory
+from textwrap import shorten
+from threading import RLock
+from tqdm import tqdm
 
 from honeybee.config import folders as hb_folders
+from honeybee_energy.config import folders as energy_folders
+from ....logger import logger
+from ...core.engine import run_engine
 
-import os
+import re
 import json
 import shutil
-from logging import getLogger
+import logging
+import openstudio
 
-LOGGER = getLogger(__name__)
+# Guards sys.stdout and the logger of the OpenStudio SDK, which all threads share.
+# It is an RLock, so that a function that holds it can call another one.
+_UPSTREAM_LOCK = RLock()
+
+# Finds the run period: name, begin month, begin day, begin year, end month, end day,
+# end year. Comments can follow the commas.
+_RUN_PERIOD = re.compile(
+    r"\s*[,;](?:\s*!.*)*\s*".join(
+        (
+            r"^[ \t]*RunPeriod", r"[^,]*", r"(\d+)", r"(\d+)", r"(\d*)",
+            r"(\d+)", r"(\d+)", r"(\d*)",
+        )
+    ),
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+# EnergyPlus prints the date at the beginning and then every 30 days.
+_SIMULATED_DATE = re.compile(r"Simulation at (\d\d/\d\d/\d{4}) for")
+# The result file contains it for every hour: 2, day of the simulation, month, day.
+_RESULT_DATE = re.compile(rb"\n2, *(\d+), *(\d+), *(\d+),")
+
+
+def _simulated_days(
+    idf_file: Path,
+    first_date: Optional[datetime] = None,
+) -> int:
+    """Count the days of the run period in an IDF file.
+
+    Args:
+        idf_file: IDF file.
+        first_date: First simulated day, if EnergyPlus has already printed it.
+            Otherwise, it comes from the file, which can be without a year.
+
+    Returns:
+        Number of days, or 1 if one of the dates does not exist.
+    """
+    run_period = _RUN_PERIOD.search(
+        idf_file.read_text(encoding="utf-8", errors="replace")
+    )
+    begin_month, begin_day, begin_year, end_month, end_day, end_year = (
+        (int(number or 0) for number in run_period.groups(""))
+        if run_period is not None
+        else (1, 1, 0, 12, 31, 0)
+    )
+    days = 1
+    try:
+        # Like EnergyPlus, use a year of 365 days if the file has none.
+        date = first_date or datetime(begin_year or 2017, begin_month, begin_day)
+        # Without a year, EnergyPlus stops at the first such day. For 29 February,
+        # that is in the next leap year.
+        while (date.month, date.day) != (end_month, end_day) or date.year < end_year:
+            date += timedelta(days=1)
+            days += 1
+    except (ValueError, OverflowError):
+        return 1
+    return days
+
+
+def _energyplus_progress(
+    idf_file: Path,
+) -> Callable[["tqdm[NoReturn]", str], Tuple[int, str]]:
+    """Create the function that follows the simulated days of EnergyPlus.
+
+    Args:
+        idf_file: IDF file that EnergyPlus simulates.
+
+    Returns:
+        Function that updates a progress bar for a line that EnergyPlus prints. It
+        returns the level and the text of the message for the log.
+    """
+    first_date: Optional[datetime] = None
+
+    def read_line(bar: "tqdm[NoReturn]", line: str) -> Tuple[int, str]:
+        nonlocal first_date
+
+        # Several of these lines follow every date, and nothing in them is new.
+        if line.startswith("Updating"):
+            return logging.DEBUG, line
+
+        simulated_date = _SIMULATED_DATE.search(line)
+        if simulated_date is None:
+            bar.set_postfix_str(
+                shorten(line, 30, placeholder="..."),
+                refresh=False,
+            )
+            return (
+                logging.DEBUG if line.startswith("Warming up") else logging.INFO,
+                line,
+            )
+
+        date = datetime.strptime(simulated_date[1], "%m/%d/%Y")
+        if first_date is None:
+            first_date = date
+            bar.total = _simulated_days(idf_file, date)
+
+        bar.n = max(bar.n, min((date - first_date).days, (bar.total or 1) - 1))
+        bar.set_postfix_str(f"{date:%m/%d}", refresh=False)
+        return logging.INFO, line
+
+    return read_line
+
+
+def _result_progress(
+    run_folder: Path,
+) -> Callable[["tqdm[NoReturn]"], Optional[str]]:
+    """Create the function that follows EnergyPlus when OpenStudio runs it.
+
+    OpenStudio keeps the text of EnergyPlus until the end, but the result file grows
+    while EnergyPlus runs.
+
+    Args:
+        run_folder: Folder in which OpenStudio runs EnergyPlus.
+
+    Returns:
+        Function that updates a progress bar. It returns a message for the log every
+        30 simulated days.
+    """
+    result_file = run_folder / "eplusout.eso"
+    # The one of a previous run would fill the bar at once.
+    result_file.unlink(missing_ok=True)
+    last_count = 0
+
+    def follow(bar: "tqdm[NoReturn]") -> Optional[str]:
+        nonlocal last_count
+
+        if not result_file.is_file():
+            return None
+        with result_file.open("rb") as file:
+            # The file can become very large, but the last date is close to its end.
+            file.seek(max(result_file.stat().st_size - 1_000_000, 0))
+            text = file.read()
+        date = _RESULT_DATE.match(text, max(text.rfind(b"\n2,"), 0))
+        if date is None:
+            return None
+
+        count, month, day = map(int, date.groups())
+        if last_count == 0:
+            bar.total = _simulated_days(run_folder / "in.idf")
+        is_next_month = count // 30 > last_count // 30
+        last_count = count
+        bar.n = max(bar.n, min(count, bar.total or 1) - 1)
+        bar.set_postfix_str(f"{month:02}/{day:02}", refresh=False)
+        return f"Simulation at {month:02}/{day:02}" if is_next_month else None
+
+    return follow
+
+
+def _run_idf(
+    idf_path: Path,
+    epw_path: Path,
+    silent: bool,
+    leave: Optional[bool],
+) -> Tuple[
+    Optional[str], Optional[str], Optional[str], Optional[str], Optional[str]
+]:
+    """Run EnergyPlus in the folder of an IDF file.
+
+    Args:
+        idf_path: IDF file. It is renamed to ``in.idf``.
+        epw_path: EPW weather file.
+        silent: Whether to hide the log messages. The progress bar stays.
+        leave: Whether the finished progress bar stays.
+
+    Returns:
+        SQL, ZSZ, RDD, HTML, and ERR result files.
+    """
+    folder = Path(
+        prepare_idf_for_simulation(str(idf_path.absolute()), str(epw_path))
+    )
+
+    # EnergyPlus also reads the .stat file next to the weather file and fails if
+    # it comes from another source. Next to a copy, there is none.
+    with TemporaryDirectory(
+        dir=folder,
+        ignore_cleanup_errors=True,
+    ) as weather_folder:
+        failure = run_engine(
+            "EnergyPlus",
+            [
+                cast(str, energy_folders.energyplus_exe),
+                "-i",
+                cast(str, energy_folders.energyplus_idd_path),
+                "-w",
+                str(shutil.copy(epw_path, weather_folder)),
+                "-x",
+            ],
+            folder,
+            "day",
+            _energyplus_progress(folder / "in.idf"),
+            total=_simulated_days(folder / "in.idf"),
+            silent=silent,
+            leave=leave,
+        )
+
+    if failure is not None:
+        _check_sim_err(folder / "eplusout.err")
+        raise RuntimeError(f"EnergyPlus failed in '{folder}':\n{failure}")
+
+    return output_energyplus_files(str(folder))
+
+
+def _run_osw(
+    osw_path: Path,
+    silent: bool,
+    leave: Optional[bool],
+    *,
+    measures_only: bool = True,
+) -> Tuple[Optional[str], Optional[str]]:
+    """Run an OpenStudio workflow in the folder of its OSW file.
+
+    Args:
+        osw_path: OpenStudio workflow file.
+        silent: Whether to hide the log messages. The progress bar stays.
+        leave: Whether the finished progress bar stays.
+        measures_only: Whether to write the IDF without running EnergyPlus.
+
+    Returns:
+        OSM and IDF files.
+    """
+    openstudio_exe = energy_folders.openstudio_exe
+    if openstudio_exe is None:
+        raise FileNotFoundError(
+            "OpenStudio was not found. Select its folder with configure_runtime(...)."
+        )
+    measure_libraries = cast(
+        Optional[str],
+        energy_folders.honeybee_openstudio_gem_path,
+    )
+
+    osw_path = osw_path.absolute()
+    run_folder = osw_path.parent / "run"
+    osm_file = run_folder / "in.osm"
+    idf_file = run_folder / "in.idf"
+    original_idf_file = run_folder / "pre-preprocess.idf"
+
+    failure = run_engine(
+        "OpenStudio",
+        [
+            openstudio_exe,
+            *(
+                ["-I", measure_libraries]
+                if measure_libraries is not None
+                else []
+            ),
+            "run",
+            "--show-stdout",
+            "-w",
+            str(osw_path),
+            *(["-m"] if measures_only else []),
+        ],
+        osw_path.parent,
+        None if measures_only else "day",
+        # With EnergyPlus, the text is only a detail, because it comes at the end.
+        lambda _bar, line: (logging.INFO if measures_only else logging.DEBUG, line),
+        # The run period is unknown until OpenStudio has written the IDF file.
+        total=1 if measures_only else 365,
+        follow=None if measures_only else _result_progress(run_folder),
+        silent=silent,
+        leave=leave,
+    )
+    if failure is not None:
+        _check_sim_err(run_folder / "eplusout.err")
+        raise RuntimeError(f"OpenStudio failed in '{osw_path.parent}':\n{failure}")
+
+    osm = str(osm_file) if osm_file.is_file() else None
+    if not original_idf_file.is_file():
+        return osm, None
+
+    # OpenStudio changes in.idf for its own run, so take the original.
+    original_idf_file.replace(idf_file)
+    return osm, str(idf_file)
+
+
 @contextmanager
-def _suppress_stdout_stderr() -> Iterator[None]:
-    """Temporarily suppress stdout and stderr from external engines.
+def _upstream_messages() -> Generator[None]:
+    """Log what Ladybug Tools and the OpenStudio SDK print.
+
+    Printed text would break the progress bars.
 
     Args:
         None.
 
     Returns:
-        Iterator context that redirects stdout and stderr to ``os.devnull``.
+        Iterator context in which a model is translated.
     """
-    stdout_fd = os.dup(1)
-    stderr_fd = os.dup(2)
-
-    with open(os.devnull, "w") as devnull:
+    with _UPSTREAM_LOCK:
+        console = openstudio.Logger.instance().standardOutLogger()
+        messages = openstudio.StringStreamLogSink()
+        messages.setLogLevel(openstudio.Warn)
+        console.disable()
+        printed = StringIO()
         try:
-            os.dup2(devnull.fileno(), 1)
-            os.dup2(devnull.fileno(), 2)
-            yield
+            with redirect_stdout(printed):
+                yield
         finally:
-            os.dup2(stdout_fd, 1)
-            os.dup2(stderr_fd, 2)
-            os.close(stdout_fd)
-            os.close(stderr_fd)
+            console.enable()
+            messages.disable()
+            for line in printed.getvalue().splitlines():
+                logger.info(f"Ladybug Tools: {line}")
+            for message in messages.logMessages():
+                # The SDK counts from 0 (warning) to 2 (fatal).
+                logger.log(
+                    logging.WARNING + 10 * message.logLevel(),
+                    f"OpenStudio: {message.logMessage()}",
+                )
+
 
 def _check_sim_err(
     err_file: Optional[Union[str, "PathLike[str]"]]
@@ -92,20 +385,36 @@ def _check_sim_err(
         err.severe_errors
     )
     for severe_err in severe_errors:
-        LOGGER.warning(severe_err)
+        logger.warning(severe_err)
+
+    # EnergyPlus reports a version mismatch only as a warning, even when it is
+    # the reason why the run fails.
+    version_notes = [
+        f"{warning.strip()}. Select the matching engines with "
+        + "configure_runtime(...), or run the OSM file with "
+        + "run_osm_simulation(...), which lets the configured OpenStudio "
+        + "write the IDF."
+        for warning in cast(List[str], err.warnings)
+        if "Version: in IDF=" in warning
+    ]
 
     fatal_errors = cast(
         List[str],
         err.fatal_errors
     )
     if len(fatal_errors) > 0:
-        LOGGER.warning(err.file_contents)
+        logger.warning(err.file_contents)
         raise RuntimeError(
-            "\n".join(fatal_errors)
+            "\n".join([*fatal_errors, *version_notes])
         )
+
+    for version_note in version_notes:
+        logger.warning(version_note)
 
     return err.file_contents
 
+
+@_upstream_messages()
 def write_hbjson_2_osm(
     hbjson_file: Union[str, "PathLike[str]"],
     epw_file: Union[str, "PathLike[str]"],
@@ -121,7 +430,8 @@ def write_hbjson_2_osm(
     Args:
         hbjson_file: Honeybee model file.
         epw_file: EPW weather file.
-        folder: Optional output folder.
+        folder: Optional output folder. The files of a previous run are deleted
+            first. Defaults to ``<simulation folder>/<HBJSON name>/openstudio``.
         sim_par: Optional Honeybee Energy simulation parameter object.
         measures: Optional OpenStudio measures.
         add_str: Optional IDF strings injected during translation.
@@ -140,7 +450,7 @@ def write_hbjson_2_osm(
         cleanup_irrational=True,
     ))
 
-    epw_path = Path(epw_file)
+    epw_path = Path(epw_file).absolute()
     if not epw_path.is_file() or epw_path.suffix.lower() != ".epw":
         raise FileNotFoundError(
             f"EPW file '{epw_file}' does not exist or is not a valid EPW file."
@@ -171,18 +481,18 @@ def write_hbjson_2_osm(
         if len(sim_par.sizing_parameter.design_days) == 0:
             if ddy_path.is_file() and ddy_error is not None:
                 warning_msg = (
-                    "\nNo ddy_file was input into the sim_par sizing parameters "
+                    "No ddy_file was input into the sim_par sizing parameters "
                     "and the .ddy file next to the epw_file could not be parsed."
                 )
             elif ddy_path.is_file():
                 warning_msg = (
-                    "\nNo ddy_file was input into the sim_par sizing parameters "
+                    "No ddy_file was input into the sim_par sizing parameters "
                     "and no design days were found in the .ddy file next to "
                     "the epw_file."
                 )
             else:
                 warning_msg = (
-                    "\nNo ddy_file was input into the sim_par sizing parameters "
+                    "No ddy_file was input into the sim_par sizing parameters "
                     "and no .ddy file was found next to the epw_file."
                 )
 
@@ -193,7 +503,7 @@ def write_hbjson_2_osm(
                 epw.approximate_design_day("WinterDesignDay"),
                 epw.approximate_design_day("SummerDesignDay"),
             ]
-            LOGGER.warning(
+            logger.warning(
                 warning_msg
                 + " Design days were generated from the input epw_file, "
                 +"but this is less accurate than design days from DDY files.",
@@ -206,10 +516,14 @@ def write_hbjson_2_osm(
             stat = STAT(str(stat_path))
             sim_par.sizing_parameter.climate_zone = stat.ashrae_climate_zone
 
-    output_dir = Path(folder) if folder is not None \
-        else Path(cast(str, hb_folders.default_simulation_folder))
-    if output_dir.exists():
-        shutil.rmtree(output_dir)
+    output_dir = Path(folder).absolute() if folder is not None \
+        else Path(
+            cast(str, hb_folders.default_simulation_folder)
+        ) / hbjson_path.stem / "openstudio"
+    # Nothing else is deleted, because the folder can contain other results.
+    for name in ("run", "schedules"):
+        if (output_dir / name).is_dir():
+            shutil.rmtree(output_dir / name)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     if write_sim_param_json:
@@ -239,7 +553,7 @@ def write_hbjson_2_osm(
         Tuple[str, str, str],
         to_openstudio_sim_folder(
             model = hb_model,
-            directory = str(folder),
+            directory = str(output_dir),
             epw_file = str(epw_path),
             sim_par = sim_par,
             schedule_directory = str(schedule_dir),
@@ -269,13 +583,16 @@ def run_energy_simulation(
     ops_files: "SimulationFiles",
     epw_file: Union[str, "PathLike[str]"],
     silent: bool = False,
+    leave: Optional[bool] = None,
 ) -> "EnergySimulationResult":
     """Run EnergyPlus from generated OpenStudio simulation files.
 
     Args:
         ops_files: Files generated by ``write_hbjson_2_osm``.
         epw_file: EPW weather file.
-        silent: Whether to suppress external engine output.
+        silent: Whether to hide the log messages. The progress bar stays.
+        leave: Whether the finished progress bar stays. ``None`` removes it only if
+            it is inside another progress bar.
 
     Returns:
         Generated OSM, IDF, SQL, ZSZ, RDD, HTML, and ERR result paths.
@@ -296,19 +613,12 @@ def run_energy_simulation(
         )
 
     if osw_path is not None and osw_path.is_file():
-        if silent:
-            with _suppress_stdout_stderr():
-                osm_file, idf_file = run_osw(
-                    str(osw_path),
-                    measures_only=False,
-                    silent=silent
-                )
-        else:
-            osm_file, idf_file = run_osw(
-                str(osw_path),
-                measures_only=False,
-                silent=silent
-            )
+        osm_file, idf_file = _run_osw(
+            osw_path,
+            silent,
+            leave,
+            measures_only=False,
+        )
 
         if idf_file is None:
             raise RuntimeError(
@@ -328,19 +638,12 @@ def run_energy_simulation(
                 f"OpenStudio IDF file '{idf_path}' does not exist."
                 " Run write_hbjson_2_osm(...) first."
             )
-        if silent:
-            with _suppress_stdout_stderr():
-                sql, zsz, rdd, html, err = run_idf(
-                    str(idf_path),
-                    str(epw_path),
-                    silent=silent
-                )
-        else:
-            sql, zsz, rdd, html, err = run_idf(
-                str(idf_path),
-                str(epw_path),
-                silent=silent
-            )
+        sql, zsz, rdd, html, err = _run_idf(
+            idf_path,
+            epw_path,
+            silent,
+            leave,
+        )
 
     err = Path(err) if err is not None else None
     _check_sim_err(err)
@@ -370,6 +673,8 @@ def run_idf_simulation(
     epw_path: Path,
     add_str: Optional[Sequence[Optional[str]]] = None,
     silent: bool = False,
+    leave: Optional[bool] = None,
+    folder: Optional[Union[str, "PathLike[str]"]] = None,
 ) -> "RunIDFResult":
     """Run an EnergyPlus IDF file.
 
@@ -377,11 +682,23 @@ def run_idf_simulation(
         idf_path: IDF file path.
         epw_path: EPW weather file path.
         add_str: Optional IDF strings appended before simulation.
-        silent: Whether to suppress external engine output.
+        silent: Whether to hide the log messages. The progress bar stays.
+        leave: Whether the finished progress bar stays. ``None`` removes it only if
+            it is inside another progress bar.
+        folder: Optional output folder, which receives a copy of the IDF file.
+            Defaults to the folder of the IDF file, which is then renamed to
+            ``in.idf``.
 
     Returns:
         Generated SQL, ZSZ, RDD, and HTML result paths.
     """
+    if folder is not None:
+        idf_copy = Path(folder).absolute() / "in.idf"
+        idf_copy.parent.mkdir(parents=True, exist_ok=True)
+        if not (idf_copy.is_file() and idf_copy.samefile(idf_path)):
+            shutil.copy(idf_path, idf_copy)
+        idf_path = idf_copy
+
     add_idf_str = (
         "\n".join(text for text in add_str if text is not None)
         if add_str is not None and len(add_str) != 0 and add_str[0] is not None
@@ -394,19 +711,7 @@ def run_idf_simulation(
             idf_file.write(add_idf_str)
 
 
-    if silent:
-        with _suppress_stdout_stderr():
-            sql, zsz, rdd, html, err = run_idf(
-                str(idf_path),
-                str(epw_path),
-                silent=silent,
-            )
-    else:
-        sql, zsz, rdd, html, err = run_idf(
-            str(idf_path),
-            str(epw_path),
-            silent=silent,
-        )
+    sql, zsz, rdd, html, err = _run_idf(idf_path, epw_path, silent, leave)
 
     err = Path(err) if err is not None else None
     _check_sim_err(err)
@@ -433,14 +738,20 @@ def run_osw_simulation(
     epw_file: Union[str, "PathLike[str]"],
     add_str: Optional[Sequence[Optional[str]]] = None,
     silent: bool = False,
+    leave: Optional[bool] = None,
 ) -> "RunOSWResult":
     """Run an OpenStudio workflow and the generated IDF.
+
+    The results are written to the folder of the OSW file, because the paths in
+    this file are relative to it.
 
     Args:
         osw_file: OpenStudio workflow file.
         epw_file: EPW weather file.
         add_str: Optional IDF strings appended before EnergyPlus simulation.
-        silent: Whether to suppress external engine output.
+        silent: Whether to hide the log messages. The progress bar stays.
+        leave: Whether the finished progress bar stays. ``None`` removes it only if
+            it is inside another progress bar.
 
     Returns:
         Generated OSM, IDF, SQL, ZSZ, RDD, and HTML result paths.
@@ -457,17 +768,7 @@ def run_osw_simulation(
             f"EPW file '{epw_file}' does not exist or is not a valid EPW file."
         )
 
-    if silent:
-        with _suppress_stdout_stderr():
-            osm, idf = run_osw(
-                str(osw_path),
-                silent=silent,
-            )
-    else:
-        osm, idf = run_osw(
-            str(osw_path),
-            silent=silent,
-        )
+    osm, idf = _run_osw(osw_path, silent, leave)
 
     osm_path = Path(osm) if osm is not None else None
     idf_path = Path(idf) if idf is not None else None
@@ -493,19 +794,7 @@ def run_osw_simulation(
             idf_file.write("\n")
             idf_file.write(add_idf_str)
 
-    if silent:
-        with _suppress_stdout_stderr():
-            sql, zsz, rdd, html, err = run_idf(
-                str(idf_path),
-                str(epw_path),
-                silent=silent,
-            )
-    else:
-        sql, zsz, rdd, html, err = run_idf(
-            str(idf_path),
-            str(epw_path),
-            silent=silent,
-        )
+    sql, zsz, rdd, html, err = _run_idf(idf_path, epw_path, silent, leave)
 
     _check_sim_err(err)
 
@@ -529,6 +818,8 @@ def run_osm_simulation(
     epw_file: Union[str, "PathLike[str]"],
     add_str: Optional[Sequence[Optional[str]]] = None,
     silent: bool = False,
+    leave: Optional[bool] = None,
+    folder: Optional[Union[str, "PathLike[str]"]] = None,
 ) -> "RunOSMResult":
     """Run an OpenStudio model through an OSW file and EnergyPlus.
 
@@ -536,24 +827,29 @@ def run_osm_simulation(
         osm_file: OpenStudio model file.
         epw_file: EPW weather file.
         add_str: Optional IDF strings appended before EnergyPlus simulation.
-        silent: Whether to suppress external engine output.
+        silent: Whether to hide the log messages. The progress bar stays.
+        leave: Whether the finished progress bar stays. ``None`` removes it only if
+            it is inside another progress bar.
+        folder: Optional output folder. Defaults to the folder of the OSM file.
 
     Returns:
         Generated IDF, SQL, ZSZ, RDD, and HTML result paths.
     """
-    osm_path = Path(osm_file)
+    osm_path = Path(osm_file).absolute()
     if not osm_path.is_file() or osm_path.suffix.lower() != ".osm":
         raise FileNotFoundError(
             f"OSM file does not exist or is not an OSM file: {osm_path}"
         )
 
-    epw_path = Path(epw_file)
+    epw_path = Path(epw_file).absolute()
     if not epw_path.is_file() or epw_path.suffix.lower() != ".epw":
         raise FileNotFoundError(
             f"EPW file does not exist or is not an EPW file: {epw_path}"
         )
 
-    osw_dir = osm_path.parent
+    osm_dir = osm_path.parent
+    osw_dir = Path(folder).absolute() if folder is not None else osm_dir
+    osw_dir.mkdir(parents=True, exist_ok=True)
     osw_path = osw_dir / "workflow.osw"
 
     osw_data: Dict[str, Union[str, List[str]]] = {
@@ -561,8 +857,8 @@ def run_osm_simulation(
         "weather_file": str(epw_path),
     }
 
-    schedule_dir_1 = osw_dir.parent / "schedules"
-    schedule_dir_2 = osw_dir / "schedules"
+    schedule_dir_1 = osm_dir.parent / "schedules"
+    schedule_dir_2 = osm_dir / "schedules"
 
     if schedule_dir_1.is_dir():
         osw_data["file_paths"] = [str(schedule_dir_1)]
@@ -577,45 +873,9 @@ def run_osm_simulation(
         encoding="utf-8",
     )
 
-    if silent:
-        with _suppress_stdout_stderr():
-            _, idf_file = run_osw(
-                str(osw_path),
-                silent=silent,
-            )
-    else:
-        _, idf_file = run_osw(
-            str(osw_path),
-            silent=silent,
-        )
+    _, idf_file = _run_osw(osw_path, silent, leave)
 
     if idf_file is None:
-        out_osw_path = osw_dir / "out.osw"
-
-        if out_osw_path.is_file():
-            log_osw = OSW(str(out_osw_path))
-            errors: List[str] = []
-
-            osw_errors = cast(
-                List[str],
-                log_osw.errors
-            )
-            osw_error_tracebacks = cast(
-                List[str],
-                log_osw.error_tracebacks
-            )
-            for error, traceback in zip(
-                osw_errors,
-                osw_error_tracebacks,
-            ):
-                LOGGER.error(traceback)
-                errors.append(error)
-
-            raise RuntimeError(
-                "Failed to run OpenStudio CLI:\n"
-                + "\n".join(errors)
-            )
-
         raise RuntimeError(
             f"OpenStudio CLI did not generate an IDF file: {osw_path}"
         )
@@ -637,19 +897,7 @@ def run_osm_simulation(
             idf.write("\n")
             idf.write(add_idf_str)
 
-    if silent:
-        with _suppress_stdout_stderr():
-            sql, zsz, rdd, html, err = run_idf(
-                str(idf_path),
-                str(epw_path),
-                silent=silent,
-            )
-    else:
-        sql, zsz, rdd, html, err = run_idf(
-            str(idf_path),
-            str(epw_path),
-            silent=silent,
-        )
+    sql, zsz, rdd, html, err = _run_idf(idf_path, epw_path, silent, leave)
 
     _check_sim_err(err)
 

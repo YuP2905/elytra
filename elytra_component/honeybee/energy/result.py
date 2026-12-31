@@ -36,9 +36,9 @@ from ladybug.sql import SQLiteResult
 from pathlib import Path
 from tqdm import tqdm
 
-import platform
 import numpy as np
 
+from ...logger import logger
 from .config import (
     ENERGY_OUTPUTS,
     FACE_OUTPUTS,
@@ -298,11 +298,6 @@ def load_energy_sql_room_results(
     if sql_path.suffix.lower() not in {".sql", }:
         raise ValueError(f"Expected SQL file, got: {sql_path.suffix}")
 
-    if platform.system() != "Windows":
-        raise NotImplementedError(
-            "This function is only implemented for Windows."
-        )
-
     sql_obj = SQLiteResult(str(sql_path))
 
     results: "EnergyResultMap" = {}
@@ -320,15 +315,15 @@ def load_energy_sql_room_results(
                 sql_obj.data_collections_by_output_name(o_name),
             )
         except Exception as e:
-            tqdm.write(
-                f"❗Error occurred while loading result '{r_name}': {e}"
+            logger.error(
+                f"Error occurred while loading result '{r_name}': {e}"
             )
             continue
 
         if not res:
             if is_processing_print:
-                tqdm.write(
-                    f"❕Result '{r_name}' has no data for output names: {o_name}"
+                logger.info(
+                    f"Result '{r_name}' has no data for output names: {o_name}"
                 )
             continue
 
@@ -392,11 +387,6 @@ def load_energy_sql_faces_results(
     if sql_path.suffix.lower() not in {".sql", }:
         raise ValueError(f"Expected SQL file, got: {sql_path.suffix}")
 
-    if platform.system() != "Windows":
-        raise NotImplementedError(
-            "This function is only implemented for Windows."
-        )
-
     sql_obj = SQLiteResult(str(sql_path))
 
     results: "FaceResultMap" = {}
@@ -411,14 +401,14 @@ def load_energy_sql_faces_results(
                 sql_obj.data_collections_by_output_name(o_name),
             )
         except Exception as e:
-            tqdm.write(
+            logger.error(
                 f"Error occurred while loading result '{r_name}': {e}"
             )
             continue
 
         if not res:
             if is_processing_print:
-                tqdm.write(
+                logger.info(
                     f"Result '{r_name}' has no data for output names: {o_name}"
                 )
             continue
@@ -445,7 +435,7 @@ def load_energy_sql_faces_results(
             )
         )
     except Exception as e:
-        tqdm.write(
+        logger.error(
             f"Error occurred while loading face energy flow results: {e}"
         )
         return results
@@ -461,7 +451,7 @@ def load_energy_sql_faces_results(
                 )
             )
     elif is_processing_print:
-        tqdm.write(
+        logger.warning(
             f"Window gain/loss length mismatch: "
             f"gain={len(window_gain)}, loss={len(window_loss)}"
         )
@@ -506,11 +496,6 @@ def load_energy_sql_comfort_results(
     if sql_path.suffix.lower() not in {".sql", }:
         raise ValueError(f"Expected SQL file, got: {sql_path.suffix}")
 
-    if platform.system() != "Windows":
-        raise NotImplementedError(
-            "This function is only implemented for Windows."
-        )
-
     sql_obj = SQLiteResult(str(sql_path))
     results: "ComfortResultMap" = {}
 
@@ -521,14 +506,14 @@ def load_energy_sql_comfort_results(
                 sql_obj.data_collections_by_output_name(o_name),
             )
         except Exception as e:
-            tqdm.write(
+            logger.error(
                 f"Error occurred while loading comfort result '{r_name}': {e}"
             )
             continue
 
         if not res:
             if is_processing_print:
-                tqdm.write(
+                logger.info(
                     f"Result '{r_name}' has no data for output names: {o_name}"
                 )
             continue

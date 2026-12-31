@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from shutil import which
 from typing import (
     Optional,
 )
@@ -33,8 +34,7 @@ def _configured_radiance_bin() -> Optional[Path]:
     if not radiance_bin.is_dir():
         return None
 
-    rtrace_file = radiance_bin / "rtrace.exe"
-    return radiance_bin if rtrace_file.is_file() else None
+    return radiance_bin if which("rtrace", path=radiance_bin) else None
 
 
 @pytest.fixture

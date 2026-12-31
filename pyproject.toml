@@ -12,27 +12,63 @@ classifiers = [
 dependencies = [
     "numpy==1.26.4",
     "tqdm>=4.68,<5",
-    "ladybug-core==0.44.49",
-    "ladybug-geometry==1.34.27",
-    "ladybug-comfort==0.18.117",
-    "honeybee-core==1.64.47",
-    "honeybee-energy[openstudio]==1.121.2",
+    # The versions of the formal Ladybug Tools 1.10.0 release. Change them together.
+    "ladybug-core==0.44.36",
+    "ladybug-geometry==1.34.19",
+    "ladybug-comfort==0.18.103",
+    "honeybee-core==1.64.21",
+    "honeybee-energy[openstudio]==1.116.129",
     "openstudio==3.10.0",
-    "honeybee-radiance==1.66.264",
-    "lbt-recipes==0.27.5",
+    "honeybee-radiance==1.66.237",
+    "honeybee-radiance-command==1.23.0",
+    "honeybee-radiance-postprocess==0.4.608",
+    "lbt-recipes==0.27.1",
+    # queenbee-local imports distutils, which Python 3.12 removed and setuptools
+    # still provides.
+    "setuptools<85",
 ]
 
-[project.optional-dependencies]
+[dependency-groups]
 dev = [
-    "build>=1.2",
-    "pyright>=1.1.407",
-    "pytest>=8.0",
+    "basedpyright",
+    "pytest",
+    "types-tqdm",
 ]
+
+[tool.uv]
+# Compiling at installation keeps the SyntaxWarnings of the packages away.
+compile-bytecode = true
+
+[tool.pyright]
+include = [
+    "elytra_component",
+    "tests",
+]
+pythonVersion = "3.12"
+typeCheckingMode = "all"
+deprecateTypingAliases = false
+reportImportCycles = "error"
+reportMissingModuleSource = "error"
+reportUninitializedInstanceVariable = "error"
+reportImplicitOverride = "error"
+reportImplicitStringConcatenation = "none"
+reportMissingSuperCall = "none"
+reportCallInDefaultInitializer = "error"
+reportUnusedCallResult = "none"
+reportUnusedParameter = "none"
+reportUnannotatedClassAttribute = "none"
+# reportUnknownMemberType = "none"
+reportAny = "none"
+reportUnreachable = "error"
+reportDeprecated = "error"
+reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.pytest.ini_options]
+# A Radiance recipe needs much longer than all other tests together.
+addopts = ["-m", "not slow"]
 markers = [
     "engine: tests that require OpenStudio, EnergyPlus, or Radiance binaries",
-    "slow: tests that run an external simulation engine",
+    "slow: tests that run a Radiance recipe, only with 'pytest -m slow'",
 ]
 
 [build-system]

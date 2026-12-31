@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.12.*"
 
 [[package]]
@@ -21,17 +21,15 @@ wheels = [
 ]
 
 [[package]]
-name = "build"
-version = "1.5.0"
+name = "basedpyright"
+version = "1.40.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "colorama", marker = "os_name == 'nt'" },
-    { name = "packaging" },
-    { name = "pyproject-hooks" },
+    { name = "nodejs-wheel-binaries" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/78/e0/df5e171f685f82f37b12e1f208064e24244911079d7b767447d1af7e0d70/build-1.5.0.tar.gz", hash = "sha256:302c22c3ba2a0fd5f3911918651341ebb3896176cbdec15bd421f80b1afc7647", size = 89796, upload-time = "2026-04-30T03:18:25.17Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ef/81/be5191b13172345ccc2051a15c850a646c827c19bd52bbeba027ff14610d/basedpyright-1.40.3.tar.gz", hash = "sha256:f8edcf70d7b0b22c2d15a0adf93fc5638b321b56fce9edb4514132c20cccc07b", size = 25613696, upload-time = "2026-12-23T11:52:53.767Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0d/fe/6bea5c9162869c5beba5d9c8abbed835ec85bf1ec1fba05a3822325c45f3/build-1.5.0-py3-none-any.whl", hash = "sha256:13f3eecb844759ab66efec90ca17639bbf14dc06cb2fdf37a9010322d9c50a6f", size = 26018, upload-time = "2026-04-30T03:18:23.644Z" },
+    { url = "https://files.pythonhosted.org/packages/95/53/2dcb03b2e94448588a1df2c37538426b543478c195d9a6e5814bd03375da/basedpyright-1.40.3-py3-none-any.whl", hash = "sha256:ead5357f9b30f372479ef0f281d2cd386275a109d14f3ed1bfafff37dd5ed718", size = 13749137, upload-time = "2026-12-23T11:52:50.993Z" },
 ]
 
 [[package]]
@@ -95,92 +93,79 @@ wheels = [
 
 [[package]]
 name = "dragonfly-core"
-version = "1.76.16"
+version = "1.75.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "dragonfly-schema" },
     { name = "honeybee-core" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/80/8a/bdba36cad3ca2088fae3a1c9e7c8eeb279fd203b9b512d88af6242c1522e/dragonfly_core-1.76.16.tar.gz", hash = "sha256:d0d13660e87d48c02bce50be76c368eabedf0b552c8a3f861ae5a1e58859f75a", size = 266312, upload-time = "2026-06-12T19:42:25.485Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a0/c7/4341431b7c7a3c9be02d50c15ebbe0a1d3848a3a273f3090f1545b3b057c/dragonfly_core-1.75.11.tar.gz", hash = "sha256:9cf65ace1a347db19d49b85a256218b566c76a0a7124b5092c5774d04f4b1ace", size = 247994, upload-time = "2026-02-20T18:08:20.305Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1f/56/442c168eba1386181d8abca81c23f02b4e37d1bdd26d81d78543916b9bbe/dragonfly_core-1.76.16-py3-none-any.whl", hash = "sha256:c15ce34c662bff043274919abe440b300170a85318f6cb7e55312a42589fe5f2", size = 279904, upload-time = "2026-06-12T19:42:23.802Z" },
+    { url = "https://files.pythonhosted.org/packages/58/2e/ee8ccf76a9f5afc6290ce26d29d8e1c6358f60a3855c99b25bb171f99528/dragonfly_core-1.75.11-py3-none-any.whl", hash = "sha256:bc036dde14d09af1f519ed99099714f6ae13f7a9042ab4267a44b4fbbc4e8865", size = 260968, upload-time = "2026-02-20T18:08:18.322Z" },
 ]
 
 [[package]]
 name = "dragonfly-display"
-version = "0.4.2"
+version = "0.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "dragonfly-core" },
     { name = "honeybee-display" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/de/89/f661236f1aa9dd8f202153a00a2db3088bcb8fa766da7750445f47fe20b9/dragonfly_display-0.4.2.tar.gz", hash = "sha256:86306f0d2ee204461e60f00c1722ab7dcffa51265139a7c7b76d19e01a8da0f8", size = 24798, upload-time = "2026-05-11T21:20:41.309Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/31/eb/4f1f8a4046216ff056d472f6c7c9b12d701b8854df3e6f5662b15b5950bf/dragonfly_display-0.4.0.tar.gz", hash = "sha256:6cceec3c7d0bc5bc4fb291c83a2d8f88ac0b23ae0bbce8bade9d50f37a249cf2", size = 24792, upload-time = "2025-10-30T23:00:55.443Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4c/9c/ba992c4573f300f9bfa33ec606194767c0f4ea170e969fea7727d7d9f911/dragonfly_display-0.4.2-py3-none-any.whl", hash = "sha256:0ede18e7ee7a42f9c325034c483ae27fc44c4ad9daa4ff0c91e8d1ba80a8c915", size = 25348, upload-time = "2026-05-11T21:20:40.192Z" },
+    { url = "https://files.pythonhosted.org/packages/28/17/46cdc31d6298a7c669fa9715098ab31998c9598e7904942aa5bcd7632e15/dragonfly_display-0.4.0-py3-none-any.whl", hash = "sha256:2961a51414f8662b347e24d36f5819a3be17d9e9cdcf3bef37155540b353043c", size = 25347, upload-time = "2025-10-30T23:00:54.256Z" },
 ]
 
 [[package]]
 name = "dragonfly-doe2"
-version = "0.12.18"
+version = "0.12.15"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "dragonfly-energy" },
     { name = "honeybee-doe2" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/cc/77/d7931cec9ff6f0ba13143e095a35dfc2efd17913253ed17a1e6a04707c0f/dragonfly_doe2-0.12.18.tar.gz", hash = "sha256:0a83bc169d97b70ce9a8e6fc3c570f99f3f00a5ae87b3961a37adb1963abd80e", size = 26421, upload-time = "2026-05-07T17:22:30.885Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fb/30/5252b0e6802065342697a6ace5e4e1ce70e95b1d9b7dad52a067456467a8/dragonfly_doe2-0.12.15.tar.gz", hash = "sha256:44f6d6250ec82b70c5f6ee08a813c4e8985c1d43df33b537ce53f4e3ac9b2d0c", size = 26251, upload-time = "2026-02-04T16:35:02.93Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bf/83/0754f1869d87dd5f6cfb4c901b5e846454e5831fbc4b05eb4479b0825900/dragonfly_doe2-0.12.18-py3-none-any.whl", hash = "sha256:af106e01c9757dddee4df45500b9528c56a0d97fe6f5229c08576689789a79ca", size = 27859, upload-time = "2026-05-07T17:22:29.581Z" },
+    { url = "https://files.pythonhosted.org/packages/b7/29/e0cc4e0e9d3e5cd6d8b1f5120c05013ef32474d1763dc34efcebd17e0a74/dragonfly_doe2-0.12.15-py3-none-any.whl", hash = "sha256:e2b66867fc33e8e0dc610d80694ccaad73231605d864c7052016868e085042f9", size = 27667, upload-time = "2026-02-04T16:35:02.003Z" },
 ]
 
 [[package]]
 name = "dragonfly-energy"
-version = "1.43.24"
+version = "1.35.104"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "dragonfly-core" },
     { name = "honeybee-energy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c6/31/36688e1f812f6170461dd6469ec86cbb243a906812bbfb27a0c96cbe3184/dragonfly_energy-1.43.24.tar.gz", hash = "sha256:42246ddfa49cf952437c6280db472dafeadfb1761d8287951c10a21f9579073a", size = 174670, upload-time = "2026-06-12T19:57:37.853Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b9/80/5c8bedc506404ba46980ab890a859ea22b982e577986ee7568e5cc031b08/dragonfly_energy-1.35.104.tar.gz", hash = "sha256:f4776f0119359e04d7cb6e7b081723be48afe99db677efd88861ab7bc6a19b87", size = 142777, upload-time = "2026-02-23T20:59:17.406Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f3/15/022bd238fe351a258def1bd4ada503a168a01fc9ad6689c9bb5724bc735a/dragonfly_energy-1.43.24-py3-none-any.whl", hash = "sha256:44cff1fd4503b3c7a76bf56c7821235fa252955cc2ac516fc5df77a470f70838", size = 198112, upload-time = "2026-06-12T19:57:36.114Z" },
-]
-
-[[package]]
-name = "dragonfly-openstudio"
-version = "0.2.4"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "dragonfly-energy" },
-    { name = "honeybee-openstudio" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/75/b5/0efd5c6539e75bc4ea2aaabbc70cc17653454f8460dcedae36f41199af5d/dragonfly_openstudio-0.2.4.tar.gz", hash = "sha256:ae4a71c73f175f5bbb839972b9a00f3e5789301ee1994bf1ee0f712d2873c7a1", size = 35082, upload-time = "2026-05-28T22:13:44.716Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/1e/c2/47f4791a23ba041afb219dfffc243304db2445d33f1fa3a71e727d36d624/dragonfly_openstudio-0.2.4-py3-none-any.whl", hash = "sha256:616244af30c29485dcb7580c85fc4828069bcd3d6819e0c6c7c6c84f04e0d71b", size = 37737, upload-time = "2026-05-28T22:13:43.803Z" },
+    { url = "https://files.pythonhosted.org/packages/4c/03/82fc73452539a26c450332a3241004ee97d09f6feea05468560e0fba4a02/dragonfly_energy-1.35.104-py3-none-any.whl", hash = "sha256:be6a6addc85aeb86160b3f60a36ddb0cc7f945238d264b99d526877f71635241", size = 165824, upload-time = "2026-02-23T20:59:15.206Z" },
 ]
 
 [[package]]
 name = "dragonfly-radiance"
-version = "0.4.189"
+version = "0.4.147"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "dragonfly-core" },
     { name = "honeybee-radiance" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/01/0b/2e10bd5d232fb7f3896b6c4b6acd2c3f06475735cb108a211ebdc9f47b43/dragonfly_radiance-0.4.189.tar.gz", hash = "sha256:82b44305299584f1c6f4271f2b0b01052a7f22f14cf4c66120da3907f24d2091", size = 31873, upload-time = "2026-06-12T19:55:10.626Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e8/ba/68ad7a05dc34bf323efebdf62ca8f34150ee37f79c31f72dd8f7c03eadd7/dragonfly_radiance-0.4.147.tar.gz", hash = "sha256:cfbb1e82a4b512e1fa30bd593fb64099a0f12eb8b68a4aa045e0e23df95b64b5", size = 31860, upload-time = "2026-02-20T18:20:55.33Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a5/e5/b536f50cc2285b26ebca155c74f4ca6dc65ae3a4686c93f004cba58d316f/dragonfly_radiance-0.4.189-py3-none-any.whl", hash = "sha256:f314770d7399c3364bae2f821665904799a7e4288107e1a41ae436f497824850", size = 36553, upload-time = "2026-06-12T19:55:09.027Z" },
+    { url = "https://files.pythonhosted.org/packages/11/5c/6dbd34eb32444a511ee3ffb0d48284928a1a9e4e75814dd1a12221ceccbd/dragonfly_radiance-0.4.147-py3-none-any.whl", hash = "sha256:f77a9d0e9b8410d4f708d03e388c9e900da665fb6317be3a56cdcf054bb4312d", size = 36552, upload-time = "2026-02-20T18:20:53.994Z" },
 ]
 
 [[package]]
 name = "dragonfly-schema"
-version = "2.1.2"
+version = "2.0.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "honeybee-schema" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/43/ad/a5e880f25a705de9367517e6945589ea7181366912e434d7bd6cafd1958d/dragonfly_schema-2.1.2.tar.gz", hash = "sha256:3db05327986b8ed96c0721026bc21a61223c4ba69eff40bb6bc5f1dac1bf9f27", size = 19290, upload-time = "2026-06-12T19:28:41.966Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/22/2f/8f704428f78c1f62642bbbaf9473d6aa2b4a604aff23140c0463fd6d3d8f/dragonfly_schema-2.0.2.tar.gz", hash = "sha256:c59f8e79c98e37ccb9803dfd59c226bc742c466b5e1f13075ca43dd927266a86", size = 18158, upload-time = "2026-02-20T17:54:41.334Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fb/c9/23ca69eaeb9a88b5dbac6ecedfb86350e3572fe2de97c49de4f3a6d7b447/dragonfly_schema-2.1.2-py3-none-any.whl", hash = "sha256:2c8249e22522bc2631daddd54b6d9103482a8ea5bb1fece0200371a3bdaa8fca", size = 23007, upload-time = "2026-06-12T19:28:40.835Z" },
+    { url = "https://files.pythonhosted.org/packages/fa/51/fe93fb00dc623b9158e67d7157624032b1c681658ad1d39a21f44b1e02d5/dragonfly_schema-2.0.2-py3-none-any.whl", hash = "sha256:0a148c8b6034240d3f3acb6dd05d12bf4aad773bd36d94c2398283f4d756380b", size = 21379, upload-time = "2026-02-20T17:54:40.014Z" },
 ]
 
 [[package]]
@@ -204,39 +189,48 @@ dependencies = [
     { name = "honeybee-core" },
     { name = "honeybee-energy", extra = ["openstudio"] },
     { name = "honeybee-radiance" },
+    { name = "honeybee-radiance-command" },
+    { name = "honeybee-radiance-postprocess" },
     { name = "ladybug-comfort" },
     { name = "ladybug-core" },
     { name = "ladybug-geometry" },
     { name = "lbt-recipes" },
     { name = "numpy" },
     { name = "openstudio" },
+    { name = "setuptools" },
     { name = "tqdm" },
 ]
 
-[package.optional-dependencies]
+[package.dev-dependencies]
 dev = [
-    { name = "build" },
-    { name = "pyright" },
+    { name = "basedpyright" },
     { name = "pytest" },
+    { name = "types-tqdm" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "build", marker = "extra == 'dev'", specifier = ">=1.2" },
-    { name = "honeybee-core", specifier = "==1.64.47" },
-    { name = "honeybee-energy", extras = ["openstudio"], specifier = "==1.121.2" },
-    { name = "honeybee-radiance", specifier = "==1.66.264" },
-    { name = "ladybug-comfort", specifier = "==0.18.117" },
-    { name = "ladybug-core", specifier = "==0.44.49" },
-    { name = "ladybug-geometry", specifier = "==1.34.27" },
-    { name = "lbt-recipes", specifier = "==0.27.5" },
+    { name = "honeybee-core", specifier = "==1.64.21" },
+    { name = "honeybee-energy", extras = ["openstudio"], specifier = "==1.116.129" },
+    { name = "honeybee-radiance", specifier = "==1.66.237" },
+    { name = "honeybee-radiance-command", specifier = "==1.23.0" },
+    { name = "honeybee-radiance-postprocess", specifier = "==0.4.608" },
+    { name = "ladybug-comfort", specifier = "==0.18.103" },
+    { name = "ladybug-core", specifier = "==0.44.36" },
+    { name = "ladybug-geometry", specifier = "==1.34.19" },
+    { name = "lbt-recipes", specifier = "==0.27.1" },
     { name = "numpy", specifier = "==1.26.4" },
     { name = "openstudio", specifier = "==3.10.0" },
-    { name = "pyright", marker = "extra == 'dev'", specifier = ">=1.1.407" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
+    { name = "setuptools", specifier = "<85" },
     { name = "tqdm", specifier = ">=4.68,<5" },
 ]
-provides-extras = ["dev"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "basedpyright" },
+    { name = "pytest" },
+    { name = "types-tqdm" },
+]
 
 [[package]]
 name = "fastrlock"
@@ -253,54 +247,54 @@ wheels = [
 
 [[package]]
 name = "honeybee-core"
-version = "1.64.47"
+version = "1.64.21"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "honeybee-schema" },
     { name = "ladybug-core" },
     { name = "ladybug-geometry-polyskel" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ab/5a/ac77275a661b33f0651fb0007662ff3a0b1cad8047416897b6de36045a86/honeybee_core-1.64.47.tar.gz", hash = "sha256:9f7a104bb4c03c568bc6cd5953f8e4cb7578ed57c17ab2bb8a5c35a5e1824e9a", size = 174847, upload-time = "2026-06-12T19:29:15.364Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/77/92/372f032e35f16a3968132ee643ba9a23db9cdd90cfade4807c74740c0113/honeybee_core-1.64.21.tar.gz", hash = "sha256:06a9ca4b52551bf5fc29d6914a7423f339d8f20a146c2ee9214a2bd9724b1ca0", size = 172200, upload-time = "2026-02-20T17:53:59.119Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3b/b3/d4e5b06fd89afe27b2040bf131fc713c35d17c0c2c9877aa56e6791e6027/honeybee_core-1.64.47-py3-none-any.whl", hash = "sha256:250089a6fb5d499bf46eddf3795c12d63081ef0e88c95794e66baabcfc2c7f17", size = 192987, upload-time = "2026-06-12T19:29:14.014Z" },
+    { url = "https://files.pythonhosted.org/packages/95/fc/94d32c6d05af0b5120bee1fdb26790e9ec4edd0596a6d38b9de6064cced7/honeybee_core-1.64.21-py3-none-any.whl", hash = "sha256:c92af42dbc23e6d1958385ae0582cfcb28e3387aa48559b78d071f91c6cabec8", size = 190248, upload-time = "2026-02-20T17:53:57.675Z" },
 ]
 
 [[package]]
 name = "honeybee-display"
-version = "0.6.3"
+version = "0.6.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "honeybee-core" },
     { name = "ladybug-display" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f1/8e/c0f26cd104ae060df41604ed9f9c02a47a83ec63e9312336ce18253d14f3/honeybee_display-0.6.3.tar.gz", hash = "sha256:04d79d807c41267f26b581bddbba72afced40e330888863c4780a19870a77c96", size = 36967, upload-time = "2026-05-11T21:11:06.797Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/be/db/296335c02e6cae351d4595753e3d86e11939194b856d6c3c772ff87eb87c/honeybee_display-0.6.1.tar.gz", hash = "sha256:7fd35412cd8bdfcdec0a792648a5d95fe173b5e903014aa36bfc7c88fb2d5828", size = 36957, upload-time = "2025-10-30T20:04:08.099Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e5/84/cbfe74fba1a13b5d56530d20f4551740a101295d325836fa4b9b1a9cfdbf/honeybee_display-0.6.3-py3-none-any.whl", hash = "sha256:5ba3321c0c36e238d16ac80938cd8acbb53ae175a138dbc0f6f9617c1c11b971", size = 43765, upload-time = "2026-05-11T21:11:05.444Z" },
+    { url = "https://files.pythonhosted.org/packages/a7/02/d3120acc758d85643f7b22d2831f1c10cf76df25ce5b0d2b074db05befed/honeybee_display-0.6.1-py3-none-any.whl", hash = "sha256:a246e86c498fe57a6c339b113f40bf3d02b957bbc4166c778eb2ae2c374bcf38", size = 43766, upload-time = "2025-10-30T20:04:06.889Z" },
 ]
 
 [[package]]
 name = "honeybee-doe2"
-version = "0.23.6"
+version = "0.23.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "honeybee-energy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b3/d9/0f44674f5efecacee9a218f2d9fecef6c91200d33e76edb4afb7cec9b8d7/honeybee_doe2-0.23.6.tar.gz", hash = "sha256:4c1c2f1dcae22b92d87c5b978712d7416f5346b0ab74d2d7884db8f68e777d0d", size = 65240, upload-time = "2026-05-07T17:12:46.397Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/97/02/9c2010041fb794128a513390e80f3039884fe13ef360d8f0584844f519a5/honeybee_doe2-0.23.4.tar.gz", hash = "sha256:b6d7f42524157a95f42301835cc54e97e5a7c0a4222ff17fe224d979ba5fce0a", size = 64923, upload-time = "2026-02-04T16:26:13.193Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c0/54/4fc3817bf7010978ae23b6e1ee7f5327a2b40b8d59955b67599f12a3f513/honeybee_doe2-0.23.6-py3-none-any.whl", hash = "sha256:fa5dff51addcb23746f7519bb14eedd9c22fe7b2382faf9ce9543b357894f533", size = 70828, upload-time = "2026-05-07T17:12:45.357Z" },
+    { url = "https://files.pythonhosted.org/packages/29/ea/9a0b889855d41b2ef2f773a09c231d3fe6596249432897beb43e95ffd045/honeybee_doe2-0.23.4-py3-none-any.whl", hash = "sha256:3f659bd103bcc50ff1cba005b7edd22b5960a797f5bc8cfdaf86d7859b37aefc", size = 70501, upload-time = "2026-02-04T16:26:11.591Z" },
 ]
 
 [[package]]
 name = "honeybee-energy"
-version = "1.121.2"
+version = "1.116.129"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "honeybee-core" },
     { name = "honeybee-standards" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/69/58/5b8c1f1cde382a73bfcb428aaabe2719a7a4bee5fed9add89fece460694c/honeybee_energy-1.121.2.tar.gz", hash = "sha256:8b1a850174bc8a311d74c55cc7c17b7608a1a30e2cdec719d7e5a015a0c316d8", size = 435550, upload-time = "2026-06-12T19:42:03.166Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/42/bf/abf325803313e6f96ffa7ff97fee45e915735ca66056ee7ca8c79c5f69ab/honeybee_energy-1.116.129.tar.gz", hash = "sha256:163511e35059aa4cbb2816bd08f7fd4bc8ac2b8140b2f9c442c19f6e7303ef5a", size = 426533, upload-time = "2026-02-23T20:44:08.292Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/75/f6/729668bfa7cbdc8b1e0b21c7af2b2a4a5dd2716f6a3ef4d48738d2714afe/honeybee_energy-1.121.2-py3-none-any.whl", hash = "sha256:34961d77007abbd4e55bd68816a1592fbda8076fbc9dec0171f682057c00fa59", size = 564179, upload-time = "2026-06-12T19:42:01.454Z" },
+    { url = "https://files.pythonhosted.org/packages/80/20/5cdf74f2c1a9b0178457c58e9ab40622ca4b1920c053127b4c09aa5ec9d8/honeybee_energy-1.116.129-py3-none-any.whl", hash = "sha256:45bd9aff2741ca982aeb7d94e6ba5ad2855fe560fa8ff61326fb486b5f9c2d87", size = 555699, upload-time = "2026-02-23T20:44:06.523Z" },
 ]
 
 [package.optional-dependencies]
@@ -313,28 +307,28 @@ standards = [
 
 [[package]]
 name = "honeybee-energy-standards"
-version = "2.3.1"
+version = "2.3.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/b9/a0/4c861f7b8343edbf376b4c72b4c4f82e1bbdbd7110d526205f87ba32a2e6/honeybee_energy_standards-2.3.1.tar.gz", hash = "sha256:136f0f68c97ad0848b16f46f4721e9a96b771dc2fb9d064a4bda718e55207d6d", size = 502919, upload-time = "2026-04-13T22:46:29.184Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/71/ae/0e80522907aaf76b3f8928e9671f74e86c3df84ca33b30d3771316e5f49b/honeybee-energy-standards-2.3.0.tar.gz", hash = "sha256:59a1c7f9ba6b16d37038ef4995e0cedba43f3aadd1d263038700b04a3c9c77d5", size = 497736, upload-time = "2023-10-17T23:06:35.085Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8e/f7/6cebd49008860addd4e6cf78514b0fa863209248d64090142dd0b146ccaf/honeybee_energy_standards-2.3.1-py3-none-any.whl", hash = "sha256:f83f7387877964c432bc9dbf698f35ac083c2325ce555dd80b1f23b476ec1ffc", size = 502672, upload-time = "2026-04-13T22:46:28.067Z" },
+    { url = "https://files.pythonhosted.org/packages/3a/a5/efbcea0099e64bb7f69e446425598d19aa82b5c437316e28b52e6faa9aaa/honeybee_energy_standards-2.3.0-py2.py3-none-any.whl", hash = "sha256:7694da8e4253b90bf02c41f54535cf51b3b26caab267087b743c9bfe89005fdb", size = 499853, upload-time = "2023-10-17T23:06:32.94Z" },
 ]
 
 [[package]]
 name = "honeybee-openstudio"
-version = "0.5.4"
+version = "0.4.10"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "openstudio" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a4/b2/235ffcf89c9f478f34412b9b45bbc10c3a4fe703e7bedb98dec161a918eb/honeybee_openstudio-0.5.4.tar.gz", hash = "sha256:735a4807cffdc5d35fa8c17cf0f13dc5ae54aa8eb6fb31f4bcd1bc652909971d", size = 163860, upload-time = "2026-06-12T18:34:07.461Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b0/30/9ef75883aace701f4f5c00b2dfc5064b421a4da58f242ffb78a19431f944/honeybee_openstudio-0.4.10.tar.gz", hash = "sha256:754d69fa61367aacd1fd226faf0d52e4fd8c83cfa2593b1b2ceec314c25493a1", size = 160782, upload-time = "2026-02-23T20:30:52.95Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2f/c5/f3db93a3413a6b9cad3d763b339935504b6d6dce3bbf446a655b6b15920a/honeybee_openstudio-0.5.4-py3-none-any.whl", hash = "sha256:952740ae1aabb34f6dc6a5b9ad685032d97b5e05341619173508ca37803c62f9", size = 174182, upload-time = "2026-06-12T18:34:06.329Z" },
+    { url = "https://files.pythonhosted.org/packages/52/77/f6c4eaabb7e53d694b1cc4ac7171c049f2dda6c2cf41b3b6027912cbcbbf/honeybee_openstudio-0.4.10-py3-none-any.whl", hash = "sha256:d5a319768171667b78077a706ac3e54c51274e08b498cd3f43ea6b0932b4794a", size = 171248, upload-time = "2026-02-23T20:30:51.468Z" },
 ]
 
 [[package]]
 name = "honeybee-radiance"
-version = "1.66.264"
+version = "1.66.237"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "honeybee-core" },
@@ -342,9 +336,9 @@ dependencies = [
     { name = "honeybee-radiance-folder" },
     { name = "honeybee-standards" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/95/bc/356044ea34cb8b49b0dbd132328dfaa3c8856c74731eed2a601bff7a09b4/honeybee_radiance-1.66.264.tar.gz", hash = "sha256:029d5224b563dd40277ffef6a9e630f6c9cdcf9dfa8df8fcb374da1fbcc40b4b", size = 256644, upload-time = "2026-06-12T19:41:42.623Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a9/82/7ea7d35de283d1710201c5bc47a3c0cfebc68fce664ffee3ff6b915e80f5/honeybee_radiance-1.66.237.tar.gz", hash = "sha256:13671221c6039e88447f402f18698c589d1f5cf3e25ce12faf857e876c7c407a", size = 256598, upload-time = "2026-02-20T18:06:40.625Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2c/be/95cff5b620dac28cc883c451008d54b16c25d8127e7ea487296f426dbf43/honeybee_radiance-1.66.264-py3-none-any.whl", hash = "sha256:773c2158f2306ede5cadc7c3f7a49c06810b2195c6c057530eaddbd1919ca74b", size = 359784, upload-time = "2026-06-12T19:41:40.198Z" },
+    { url = "https://files.pythonhosted.org/packages/57/7f/d340fbbacf4813a97861a7f803985dd4ac3d8bcf94abd66ace2c7ef6c9d9/honeybee_radiance-1.66.237-py3-none-any.whl", hash = "sha256:3277a7a03e8a2eef5f1af9ef021cfa588f62ce2455bd42b09c75614c8da2591d", size = 359770, upload-time = "2026-02-20T18:06:38.13Z" },
 ]
 
 [[package]]
@@ -367,29 +361,29 @@ wheels = [
 
 [[package]]
 name = "honeybee-radiance-postprocess"
-version = "0.4.639"
+version = "0.4.608"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cupy-cuda12x", marker = "sys_platform != 'darwin'" },
     { name = "honeybee-radiance" },
     { name = "numpy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2d/4d/62e20084902bc8d9acb7082d5bc96c656332a9133decdebbf844d6a7890c/honeybee_radiance_postprocess-0.4.639.tar.gz", hash = "sha256:c9b3925ee6d60cbd0ce16166d6df57090a8b00d28d4caffc983ee2c6be0b2304", size = 92340, upload-time = "2026-06-12T19:51:16.711Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/2e/ba/c8e3daa75677223968c1301c2140c53b89592ba7317a26c50221b24e68fc/honeybee_radiance_postprocess-0.4.608.tar.gz", hash = "sha256:1107c584fdd93063e29f06e6ba9055272076aa8b346749151f341fc5809eb8f4", size = 91227, upload-time = "2026-02-23T22:47:07.775Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4f/ae/0b9e9627d22b7eb4081639dd8bae5179db4a4e27b931f5ba76e039258b07/honeybee_radiance_postprocess-0.4.639-py3-none-any.whl", hash = "sha256:eefb4e76084cb20788005af0c3d2467989afc30a6fe6581f4c2cac4d6334bb2c", size = 112504, upload-time = "2026-06-12T19:51:14.905Z" },
+    { url = "https://files.pythonhosted.org/packages/f9/31/a02b3ee108ef8e831d8314cd5e115ba3a35574759a88f20eca8deb24ea08/honeybee_radiance_postprocess-0.4.608-py3-none-any.whl", hash = "sha256:77c1ea81901df88aad115f2a6064bab5d95cabd85ddc23147d3b21b1846cc0ce", size = 111502, upload-time = "2026-02-23T22:47:06.411Z" },
 ]
 
 [[package]]
 name = "honeybee-schema"
-version = "2.0.7"
+version = "2.0.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "honeybee-standards" },
     { name = "pydantic-openapi-helper" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e9/1c/21101b2102b6bad3f961bfbcc16a710890caed844fd8116b020e3fc18f78/honeybee_schema-2.0.7.tar.gz", hash = "sha256:717d11e87fdd2b06551be110ba01066d3db7bca8555045edfd3ca1ae2f489026", size = 67051, upload-time = "2026-06-12T19:16:26.76Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9f/bc/85f39a843dfe66e4ce9633a5bc3a24be0dae4d9592a076c65d7996b4b132/honeybee_schema-2.0.3.tar.gz", hash = "sha256:ed75f953fec67fe7e8c8911bf510cc23e94d00eb48d39850cdc5102bd68aca3d", size = 66585, upload-time = "2026-02-20T17:41:23.996Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/14/60/80a0ace22dc0cd5fe314847c4899cb708f2c31fd71f7e9e196ca8526aef2/honeybee_schema-2.0.7-py3-none-any.whl", hash = "sha256:423f038d2be19a0c3f8f47fe22057abc2b14e3c88443483c9d775f69c12f746a", size = 85539, upload-time = "2026-06-12T19:16:25.521Z" },
+    { url = "https://files.pythonhosted.org/packages/2f/54/30dd165fbf8f737b48c8eca7cf834ef7368c045853a4d0cda9790861f9d3/honeybee_schema-2.0.3-py3-none-any.whl", hash = "sha256:484c8249c352c8dc10e0b432ba6c754f5121b6765158a01ad34b7e08c69497d7", size = 85016, upload-time = "2026-02-20T17:41:22.895Z" },
 ]
 
 [[package]]
@@ -439,97 +433,96 @@ wheels = [
 
 [[package]]
 name = "ladybug-comfort"
-version = "0.18.117"
+version = "0.18.103"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ladybug-core" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/86/90/dbfa46661fefc90dcc5e0bf11c5eadce4cb2664bd6af7418eeb5358c44e7/ladybug_comfort-0.18.117.tar.gz", hash = "sha256:8701c9c51b21fbbe2a4bd7721e5d75a29eb3203235a2f58521664ea0e376663a", size = 151915, upload-time = "2026-06-11T00:26:12.946Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/de/c9/258c3ad6bb481fe16db798fdc4e8b32d37a5b6923fc5ce4f82a7382e9a9d/ladybug_comfort-0.18.103.tar.gz", hash = "sha256:7395b8e9fab38af6ae9e7bc9357c11a491f1c4701ffe2dec303de2fd4f199128", size = 151920, upload-time = "2026-02-16T23:36:53.781Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d4/3e/f0649fbcaba61e29cfe4c9d675294dab7d44145fbfa3d5a860ec862d0fac/ladybug_comfort-0.18.117-py3-none-any.whl", hash = "sha256:4cd11707b1b482313b1499fcff580a3aeedd71b3614fca962cc59e925fffedc6", size = 177761, upload-time = "2026-06-11T00:26:11.474Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/53/34791c12c257c9e216a065c92dc504616ec527f60e17f431ea0a3845adc7/ladybug_comfort-0.18.103-py3-none-any.whl", hash = "sha256:6ea0459542b009bd682bf0193d00509f7dba1c997c7d852b67581833bb4a8472", size = 177732, upload-time = "2026-02-16T23:36:51.934Z" },
 ]
 
 [[package]]
 name = "ladybug-core"
-version = "0.44.49"
+version = "0.44.36"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
     { name = "ladybug-geometry" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8e/6a/5ae6f7a53fceb5673114122c7c218be885ba1ae571d38e29dafa804c1208/ladybug_core-0.44.49.tar.gz", hash = "sha256:bf4948c7e75519931f5328e08cc311e3a3f9849fbbc826e0c6cb6caa6ec073ac", size = 245020, upload-time = "2026-06-11T00:12:24.217Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9b/36/58dc80c0eb6fba7190483fcd6264f217064316157e1b5ebf3a6686216a42/ladybug_core-0.44.36.tar.gz", hash = "sha256:573d794fd388d77205bf9a9ca427b66ba7b521245d0db83fafc8ac47f999f7db", size = 243684, upload-time = "2026-02-16T23:23:06.87Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c0/ec/96c17e88a1bda0730dc34eee20dc1aa56e43eb3d65c04787149eb1069a90/ladybug_core-0.44.49-py3-none-any.whl", hash = "sha256:5f9452c27f4bf9cda625c503defc4e97c7ebf548c8aa3622fc47db5b9e663535", size = 274962, upload-time = "2026-06-11T00:12:22.812Z" },
+    { url = "https://files.pythonhosted.org/packages/fe/4c/003703354af25ba54a4e8eea193f43cfb12e3ee00aa167e2f263ad3fee23/ladybug_core-0.44.36-py3-none-any.whl", hash = "sha256:0ca2c2712dc62076cd587417cb84796a9ceb0899b3eddfa8ab2925b8cbdef80b", size = 273817, upload-time = "2026-02-16T23:23:05.222Z" },
 ]
 
 [[package]]
 name = "ladybug-display"
-version = "0.14.3"
+version = "0.13.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ladybug-core" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/bb/97/0efb7bae4c7076643c92e46c49d807b8b80680732da3267816155e5bf299/ladybug_display-0.14.3.tar.gz", hash = "sha256:eee09d1138c8c3e690e4a903d8c57a8d6d7699097b9c0947cbe007615677a279", size = 423820, upload-time = "2026-06-01T20:49:31.703Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/aa/dd/bbf08304072514824566481f8a55325a427716f743140bb4a930329b0445/ladybug_display-0.13.6.tar.gz", hash = "sha256:35d2818315a9c23cbd54c3774a08e5e4e38fdfb311ebc886a229cc8530ed99c6", size = 422173, upload-time = "2026-02-17T21:20:26.734Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4b/90/1c9e5122c90dcffaa9db11eb8147f4215f244ec20146d48ca01ffdc3d42b/ladybug_display-0.14.3-py3-none-any.whl", hash = "sha256:b14d94da9ea590992bb17a6cee67c4c308bc67b6eed89e53eba346b7dc8bad56", size = 157538, upload-time = "2026-06-01T20:49:30.432Z" },
+    { url = "https://files.pythonhosted.org/packages/e5/3b/e1a3e2a6062dab5eed9977d5f1266ba23d25db48186fed00e5731eea0711/ladybug_display-0.13.6-py3-none-any.whl", hash = "sha256:fd60cbaee7dad1d055ceae91ac8cdb7580ab0cb1d7837e819b1bb2775ef00bda", size = 155817, upload-time = "2026-02-17T21:20:25.534Z" },
 ]
 
 [[package]]
 name = "ladybug-geometry"
-version = "1.34.27"
+version = "1.34.19"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/0f/8a/f16230ef49b6217a18f4bb11ea3be061aa0ea55edcf839c47405d2c63702/ladybug_geometry-1.34.27.tar.gz", hash = "sha256:1ebbd3cefbbd87d79c468957dc611ca5f60ec704e17bc2168563c3c5dc6600fc", size = 625407, upload-time = "2026-06-10T23:59:18.147Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/25/97/70e38896ac864e5b28062e2dffba78c088f7cc869e995da36e4a627527e7/ladybug_geometry-1.34.19.tar.gz", hash = "sha256:a1ab09e14aa2fa076325a23e24a92fa22ecae71f74c2ccdcab1fad2a6ee233ba", size = 620234, upload-time = "2026-02-16T23:09:55.416Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/51/0c/63e4857945c7f280a9e679816280e3109e737dd61609c739ecb49a568c68/ladybug_geometry-1.34.27-py3-none-any.whl", hash = "sha256:e4df09bacf296853b68a8657e2402ab45813d5704fd3cbf4f8c8f9ef9b881ac8", size = 204416, upload-time = "2026-06-10T23:59:16.735Z" },
+    { url = "https://files.pythonhosted.org/packages/50/57/7d063984f30e05daebf49c1a9cc66a9e37fe1b7417f1d2f26e894175c21a/ladybug_geometry-1.34.19-py3-none-any.whl", hash = "sha256:4606ad306b5b9c39f4d745a356013f5a22f7b249f6b528875de3d344ba620f9a", size = 200952, upload-time = "2026-02-16T23:09:53.739Z" },
 ]
 
 [[package]]
 name = "ladybug-geometry-polyskel"
-version = "1.7.48"
+version = "1.7.40"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ladybug-geometry" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2e/ee/24651d11cb998ac6fbc4d94a46d993f203c84874d53b4a9e8faaf4d7440a/ladybug_geometry_polyskel-1.7.48.tar.gz", hash = "sha256:0c82bc82b52930855e0dfea2146d2c918b41a32f81d10947bfa3063b5b26b956", size = 55104, upload-time = "2026-06-11T00:11:24.207Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6a/e6/0cffb077bff972fd6b64b58b9bffaadb56a4e1a88e6e1bd2fe19596695fd/ladybug_geometry_polyskel-1.7.40.tar.gz", hash = "sha256:4947d442f5d7166ee5b7852c52f2b7339ba020d4df486ae25d8eff882311ac16", size = 55087, upload-time = "2026-02-16T23:22:07.884Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ed/23/b4ca35e2d3c1da5b0eb0563eba74e9833776bf2e4b73ee3aa384fd929b3b/ladybug_geometry_polyskel-1.7.48-py3-none-any.whl", hash = "sha256:7b571862aa74258ffcbdaf561197f27d65fe32daebd3d7bc930ef1760333ab37", size = 38767, upload-time = "2026-06-11T00:11:23.045Z" },
+    { url = "https://files.pythonhosted.org/packages/4b/a7/1b878e0c5408259d438ff5746f2d43c8253112fc50b50aaec5aaacf7e924/ladybug_geometry_polyskel-1.7.40-py3-none-any.whl", hash = "sha256:cd1112800bc83cdaf1ed7624687d001ca57cf0bdc85102fd5ebddcc7e0bca62d", size = 38770, upload-time = "2026-02-16T23:22:06.848Z" },
 ]
 
 [[package]]
 name = "ladybug-radiance"
-version = "0.2.12"
+version = "0.2.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ladybug-core" },
     { name = "numpy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/18/14/f2faedb3c84ce4c629e59f6500f4b92e267b28c6d694ecbc364d4765af76/ladybug_radiance-0.2.12.tar.gz", hash = "sha256:890a56c13ff731c3f9f851eb3de444f9a24ffb4c9ba86d4c9af1789f26b37942", size = 40963, upload-time = "2026-05-18T20:51:17.306Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1e/04/a4c5c9d8baa180b6616698c40a5f1fccceee9a444154093ff78792e1af1f/ladybug_radiance-0.2.11.tar.gz", hash = "sha256:c16077d33a7fb3a9065e8561faef6859d7a8ad6c5e2b4a06ea762a5c7c771c1f", size = 40752, upload-time = "2025-01-20T21:45:27.831Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/95/97/6e8f7f76d42a67972ad9fff722f9c86f302a0716d22ab270a05e1b7abcb8/ladybug_radiance-0.2.12-py3-none-any.whl", hash = "sha256:66d57a562c3e896e9ae55e685a4f45e0a0ada28a8948b749966defa028a9e629", size = 51148, upload-time = "2026-05-18T20:51:15.897Z" },
+    { url = "https://files.pythonhosted.org/packages/f6/9d/6e0cf7ca3c9d1ef6962ee61c15fbce6f10386719f003453df6128a2fa875/ladybug_radiance-0.2.11-py2.py3-none-any.whl", hash = "sha256:6abaa5c7af1b0d66e0dc7fc702a1c1f83390b3b3803ec3cf19b75494914749de", size = 50914, upload-time = "2025-01-20T21:45:25.914Z" },
 ]
 
 [[package]]
 name = "lbt-dragonfly"
-version = "0.13.105"
+version = "0.12.356"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "dragonfly-comparison" },
     { name = "dragonfly-display" },
     { name = "dragonfly-doe2" },
     { name = "dragonfly-energy" },
-    { name = "dragonfly-openstudio" },
     { name = "dragonfly-radiance" },
     { name = "dragonfly-uwg" },
     { name = "lbt-honeybee" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/69/26/46f21c317b3e3025170b656578fcc04007d3d289a10d8e205cd20eb88b41/lbt_dragonfly-0.13.105.tar.gz", hash = "sha256:ff194a2457b344ef1aeca36a80967cbd0e0981808436babcd03b989ad365af9f", size = 16736, upload-time = "2026-06-12T20:02:44.243Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/53/ec/5adb7fdf0de2764121129f377aac5d90cf852c40ecb539a93306ca79cfc2/lbt_dragonfly-0.12.356.tar.gz", hash = "sha256:40f950c6b98e58e74832e88fa602eb8f8eb2819efe44d6d4e89984e1b6cb51c0", size = 16659, upload-time = "2026-02-23T22:58:25.914Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1b/b5/9794b8fa6304b2a769a89792dcbbeea3d36c2f38606f7c8bf33281898ff4/lbt_dragonfly-0.13.105-py3-none-any.whl", hash = "sha256:a3749662091765c8020e9aab6e169d99183bd924c37771e5324f4c783b4cbc48", size = 14028, upload-time = "2026-06-12T20:02:43.316Z" },
+    { url = "https://files.pythonhosted.org/packages/d2/e0/d192ace317d3ae2d00cd7b40f49e5fcafc9f774c48850bd1115c3e98413e/lbt_dragonfly-0.12.356-py3-none-any.whl", hash = "sha256:9bb95bd55983797a34a0bfd3e2a224f94179882fe4cdc7b95ade2e54fcd98ab6", size = 13996, upload-time = "2026-02-23T22:58:22.652Z" },
 ]
 
 [[package]]
 name = "lbt-honeybee"
-version = "0.9.366"
+version = "0.9.252"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "honeybee-display" },
@@ -537,37 +530,37 @@ dependencies = [
     { name = "honeybee-radiance-postprocess" },
     { name = "lbt-ladybug" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/60/6c/15c1adb85f8d56bc10055d1687350771333037336d8475b75acd9c356680/lbt_honeybee-0.9.366.tar.gz", hash = "sha256:f411a25d0e75e1f636ac3087f640f179705e731734e6f6876c7da322b4f2cbed", size = 17532, upload-time = "2026-06-12T19:59:12.519Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/32/6e/4161f63502b38960cc8f994c0fa47f7809fdb88aabb4391f88f6fd31e919/lbt_honeybee-0.9.252.tar.gz", hash = "sha256:5c8b27efec28b4c9aa39c3b97b2c4f036afdc63896b6efcb767b2c8de5aa8705", size = 17490, upload-time = "2026-02-23T22:55:00.647Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/94/18/1c5153d8892a45e768bed14a4f6e43547970ae668dbc1f673143d8bd39e8/lbt_honeybee-0.9.366-py3-none-any.whl", hash = "sha256:383db6e9a145de79885a8548d4b1086bdeb47dd7d1c4b749f9a07b81237d9899", size = 14047, upload-time = "2026-06-12T19:59:11.509Z" },
+    { url = "https://files.pythonhosted.org/packages/8e/49/5f37b6e2ab95f91bd32194c29590652e808e9e2e1eb980b0c58d404dfc1b/lbt_honeybee-0.9.252-py3-none-any.whl", hash = "sha256:f0f392f9d51f5358e2ff378cdcda9e367b47f9f8ade3b87bd886c8d1c752dde1", size = 14052, upload-time = "2026-02-23T22:54:57.79Z" },
 ]
 
 [[package]]
 name = "lbt-ladybug"
-version = "0.27.191"
+version = "0.27.171"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ladybug-comfort" },
     { name = "ladybug-display" },
     { name = "ladybug-radiance" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3c/28/9669633cbe4007717528a3283c76da80354f256bf167535ba7b2a1100fa5/lbt_ladybug-0.27.191.tar.gz", hash = "sha256:9a4e7fba35182bf8b7197be2d4869c70811530d96adbd66b7d94080788b31e2c", size = 16287, upload-time = "2026-06-11T00:37:55.608Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b1/91/ec162bd381901d50809e658bfcfeff53045d5eb82da35e43413e1398087f/lbt_ladybug-0.27.171.tar.gz", hash = "sha256:8447ebb6c8a56fb5976b833738042c8c0a8cd229915347d83f046fd6eace974a", size = 16266, upload-time = "2026-02-17T21:26:36.818Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ac/be/4d92ae8a1d653a92516090f7a4db0ff8491fb9e6ce937608d07bb6dc7b11/lbt_ladybug-0.27.191-py3-none-any.whl", hash = "sha256:f98e51c843fde0a6a954f79dce50631d3a3373c6d08001a09af423f4b4304219", size = 13769, upload-time = "2026-06-11T00:37:54.315Z" },
+    { url = "https://files.pythonhosted.org/packages/66/4a/7bd17ed590f8d26d2b349430603bc3095d7b0080506c68d7afb19edab96e/lbt_ladybug-0.27.171-py3-none-any.whl", hash = "sha256:7aeb9dcec187b74de991b5c7f74a5c160fa36adda881b34c90572cdac6626a48", size = 13769, upload-time = "2026-02-17T21:26:35.059Z" },
 ]
 
 [[package]]
 name = "lbt-recipes"
-version = "0.27.5"
+version = "0.27.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
     { name = "pollination-handlers" },
     { name = "queenbee-local" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e5/1f/fdbda2051ffaea7ee861a4a195ba6999ba2d74a9b0be8711fef2a181d942/lbt_recipes-0.27.5.tar.gz", hash = "sha256:ba5a805836f4d0b89db37f1965855834e5a3c572df4664b3eed0ba83e8cd63ce", size = 246414, upload-time = "2026-06-11T09:58:27.78Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9c/e4/3744960def104fad8ba958f0046d60686c1636d686c434e5be606e52884b/lbt_recipes-0.27.1.tar.gz", hash = "sha256:de5b970af936d257ff10a3024f6bc46eca4427e1bbf90ef39300a913fd70b4db", size = 246429, upload-time = "2026-02-24T17:29:37.98Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3e/26/165dbc5ad533386e1726c8a47b2d93f73e8dab61ce3c8985e304ec6d13f3/lbt_recipes-0.27.5-py3-none-any.whl", hash = "sha256:67163544049969102c748cb7d79e07ac2f00ece5001d21939a0b6f6a8c78f5d6", size = 365382, upload-time = "2026-06-11T09:58:26.551Z" },
+    { url = "https://files.pythonhosted.org/packages/f8/0e/69551a0cdba010d6208b525cd1a8f141fa5094c4b9ad45c3c6811ad3bb00/lbt_recipes-0.27.1-py3-none-any.whl", hash = "sha256:f9642cb82ce6e74abd73a44455f19a21c0f160e076733b74aba725902717cbcc", size = 372231, upload-time = "2026-02-24T17:29:36.511Z" },
 ]
 
 [[package]]
@@ -592,12 +585,19 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ff/d6/5ab618182bf71c803aa4bf4e61330f3ddb01c199577166eb423ee929ccaa/luigi-3.3.0.tar.gz", hash = "sha256:cc8642deb6e22f0601ee8df8ad3de639a81521b7e663a7a5044919185ad2b357", size = 1224317, upload-time = "2023-05-04T09:49:07.392Z" }
 
 [[package]]
-name = "nodeenv"
-version = "1.10.0"
+name = "nodejs-wheel-binaries"
+version = "24.19.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/24/bf/d1bda4f6168e0b2e9e5958945e01910052158313224ada5ce1fb2e1113b8/nodeenv-1.10.0.tar.gz", hash = "sha256:996c191ad80897d076bdfba80a41994c2b47c68e224c542b48feba42ba00f8bb", size = 55611, upload-time = "2025-12-20T14:08:54.006Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c0/76/7e97195e14346598565a0de4ca8bdbd5e634b3fb5b1ba590b7b1b89f8a63/nodejs_wheel_binaries-24.19.0.tar.gz", hash = "sha256:db217eef8cab8551667863379b08db4d9067403f6cbbe87481eb40edceb8aa9b", size = 8058, upload-time = "2026-08-19T21:47:19.671Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/88/b2/d0896bdcdc8d28a7fc5717c305f1a861c26e18c05047949fb371034d98bd/nodeenv-1.10.0-py2.py3-none-any.whl", hash = "sha256:5bb13e3eed2923615535339b3c620e76779af4cb4c6a90deccc9e36b274d3827", size = 23438, upload-time = "2025-12-20T14:08:52.782Z" },
+    { url = "https://files.pythonhosted.org/packages/8c/52/0774b52c7be8151ad9d5aff44edc100c3f13d6d8eb3765f63ffa40e69fe8/nodejs_wheel_binaries-24.19.0-py2.py3-none-macosx_13_0_arm64.whl", hash = "sha256:e12cbfd69089504e42fb14194ce734a9dcf3eb38c820ca63dd511d36fb964e9c", size = 56047203, upload-time = "2026-08-19T21:46:43.448Z" },
+    { url = "https://files.pythonhosted.org/packages/67/3a/4fdbbfecf2c23d52c0e3f68de7f7c1b3c97a26d328c69c5f6c49c48e340e/nodejs_wheel_binaries-24.19.0-py2.py3-none-macosx_13_0_x86_64.whl", hash = "sha256:1c890adf4b7e6556ccc1ca66c866bb81884b6c9a581dee4e530dc7f78fb9d514", size = 56219459, upload-time = "2026-08-19T21:46:48.45Z" },
+    { url = "https://files.pythonhosted.org/packages/5f/a8/0147149415195c59b8a72a594916bfb80d6be4d586f9fbfda313889e0efc/nodejs_wheel_binaries-24.19.0-py2.py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:4e029dadfae1295876063c96b236f673487e8c27379fe146c1e2250283520227", size = 60588256, upload-time = "2026-08-19T21:46:53.298Z" },
+    { url = "https://files.pythonhosted.org/packages/f4/89/6631d0982353da1bb7bc00bb1988f702822c62b42634f57999ee53b5c337/nodejs_wheel_binaries-24.19.0-py2.py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:4196a947bcc883f2003ab101762d729f3e99b5e86b75bd09151563403e2eceb8", size = 61123607, upload-time = "2026-08-19T21:46:58.117Z" },
+    { url = "https://files.pythonhosted.org/packages/32/a2/fa30f0841e4602995782e124359f9b910c7b481d98decf61ef0b2fc3ebfb/nodejs_wheel_binaries-24.19.0-py2.py3-none-musllinux_1_2_aarch64.whl", hash = "sha256:352e048ab4dd35e7de5f338d1cc4fcbf77a0e93da30bf7336a8217ee246b31d7", size = 62632842, upload-time = "2026-08-19T21:47:03.42Z" },
+    { url = "https://files.pythonhosted.org/packages/18/01/22d97ca72213f66cc386ee638db30c2e62757fdf761c6029074bced83d1c/nodejs_wheel_binaries-24.19.0-py2.py3-none-musllinux_1_2_x86_64.whl", hash = "sha256:28d078b2ced9e2069516e652dc4b1380e7a1a7f2d3934eccd1611586d283ba4c", size = 63250653, upload-time = "2026-08-19T21:47:07.938Z" },
+    { url = "https://files.pythonhosted.org/packages/88/d1/e3be8fa327a795bcaf7a19cd84299e338a7bce32ff0665fdce9cfa22573c/nodejs_wheel_binaries-24.19.0-py2.py3-none-win_amd64.whl", hash = "sha256:67e3abeb9c3830cae8c8487ae8a2af7cc27dfa75af06145cee5ca7d1857c81bd", size = 42448503, upload-time = "2026-08-19T21:47:12.093Z" },
+    { url = "https://files.pythonhosted.org/packages/1d/37/34cf28ba1691a060174948a9927fe61091982d6048b2e403071a9acce443/nodejs_wheel_binaries-24.19.0-py2.py3-none-win_arm64.whl", hash = "sha256:d9074c665ea68b04e183d82482c86dc907d3a9bd15eb6cf85542cb785266bb36", size = 40090155, upload-time = "2026-08-19T21:47:16.032Z" },
 ]
 
 [[package]]
@@ -648,14 +648,14 @@ wheels = [
 
 [[package]]
 name = "pollination-handlers"
-version = "0.10.13"
+version = "0.10.12"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "lbt-dragonfly" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e3/99/a807c661b6859cbeb9228b8f708fd5d1e97be61fbd2d020a11b069cb6a31/pollination_handlers-0.10.13.tar.gz", hash = "sha256:b3b328f923a1237aa068bffb38022592cb4f6c2290184ce7bf3511dd6bacac69", size = 464443, upload-time = "2026-06-11T09:45:06.291Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a8/bd/1fe32856fb0186ce4cf36ab0aff2ac909cb714da645ab5fa43e3a98aab29/pollination_handlers-0.10.12.tar.gz", hash = "sha256:d2ea18df8f4f98a8b12d484602a9adf103b0da788d7c4fb1b82e34777fad9892", size = 464395, upload-time = "2025-04-10T18:37:40.07Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2b/7b/5954e88e8d44e1f606146fb706c56f224a62b284e83d41e49fcb27553107/pollination_handlers-0.10.13-py2.py3-none-any.whl", hash = "sha256:8dcaf8964162dfa9c54ae4810e55983ed12afb477d6c9709bef05d1cb4479984", size = 32441, upload-time = "2026-06-11T09:45:05.298Z" },
+    { url = "https://files.pythonhosted.org/packages/4c/01/090ddf71e92448d20d4052401e1916c4b9125b37049ff73745750a949770/pollination_handlers-0.10.12-py2.py3-none-any.whl", hash = "sha256:5c747701252f3124e083f52da8a0b89f6c9fdff678aaf41b715eb5389b37efbe", size = 32375, upload-time = "2025-04-10T18:37:39.129Z" },
 ]
 
 [[package]]
@@ -705,14 +705,14 @@ wheels = [
 
 [[package]]
 name = "pydantic-openapi-helper"
-version = "1.0.5"
+version = "1.0.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/6f/69/84b4096f10d3de88053b8ef5f776c98463d2a50d4f98b377ceaa4df177c3/pydantic_openapi_helper-1.0.5.tar.gz", hash = "sha256:25400fe0dcb458fa10a637a0367930a38decb73788ac38cf27c26100c8bbece7", size = 17004, upload-time = "2026-06-08T12:53:34.651Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ef/a1/4c70d237c032fd6bef87f0287a23ffc98682a5ba7735f67324ea979bfa18/pydantic_openapi_helper-1.0.3.tar.gz", hash = "sha256:a8e42b289aa0ab9ab17594c3b8f95f71b4e943d7b5f0a407c039ea753ed23b4b", size = 16986, upload-time = "2026-02-17T15:40:24.078Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a0/20/f85c4bac41a7ab513524093007ac502fc0b308bdddfd262b5a7dd1c32947/pydantic_openapi_helper-1.0.5-py2.py3-none-any.whl", hash = "sha256:5cefc7bb5f8ebcc722db63ceb2723e7b32c541048d9959d7815aeade3611ef04", size = 10396, upload-time = "2026-06-08T12:53:33.829Z" },
+    { url = "https://files.pythonhosted.org/packages/73/31/1c152dd6eb781f6c92b07f3ef5bddf896c38e418ac17dd8675c6ad2fd554/pydantic_openapi_helper-1.0.3-py2.py3-none-any.whl", hash = "sha256:093d4e1f6b1e6eb72dee4a16d17267869169ea888916e037f2b51f27587fbdae", size = 10382, upload-time = "2026-02-17T15:40:22.825Z" },
 ]
 
 [[package]]
@@ -722,28 +722,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/c3/b2/bc9c9196916376152d655522fdcebac55e66de6603a76a02bca1b6414f6c/pygments-2.20.0.tar.gz", hash = "sha256:6757cd03768053ff99f3039c1a36d6c0aa0b263438fcab17520b30a303a82b5f", size = 4955991, upload-time = "2026-03-29T13:29:33.898Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f4/7e/a72dd26f3b0f4f2bf1dd8923c85f7ceb43172af56d63c7383eb62b332364/pygments-2.20.0-py3-none-any.whl", hash = "sha256:81a9e26dd42fd28a23a2d169d86d7ac03b46e2f8b59ed4698fb4785f946d0176", size = 1231151, upload-time = "2026-03-29T13:29:30.038Z" },
-]
-
-[[package]]
-name = "pyproject-hooks"
-version = "1.2.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/e7/82/28175b2414effca1cdac8dc99f76d660e7a4fb0ceefa4b4ab8f5f6742925/pyproject_hooks-1.2.0.tar.gz", hash = "sha256:1e859bd5c40fae9448642dd871adf459e5e2084186e8d2c2a79a824c970da1f8", size = 19228, upload-time = "2024-09-29T09:24:13.293Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/bd/24/12818598c362d7f300f18e74db45963dbcb85150324092410c8b49405e42/pyproject_hooks-1.2.0-py3-none-any.whl", hash = "sha256:9e5c6bfa8dcc30091c74b0cf803c81fdd29d94f01992a7707bc97babb1141913", size = 10216, upload-time = "2024-09-29T09:24:11.978Z" },
-]
-
-[[package]]
-name = "pyright"
-version = "1.1.410"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "nodeenv" },
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/10/53/e4d8ea1391bd4355231be6f91bf239479aa0014260ed3fb5526eeb12a1f2/pyright-1.1.410.tar.gz", hash = "sha256:07a073b8ba6749826773c1269773efa11b93440d9a6aa60419d9a3172d6dc488", size = 4062013, upload-time = "2026-06-01T17:35:48.894Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/d7/33/288b5868fa00846dacf249633719d747893e54aebd196b9968ac1878a5d3/pyright-1.1.410-py3-none-any.whl", hash = "sha256:5e961bed37cacf96b3f7cd7b1da39b350a9239aa2e69138d0e88f728cfaf296c", size = 6082448, upload-time = "2026-06-01T17:35:46.387Z" },
 ]
 
 [[package]]
@@ -806,21 +784,21 @@ wheels = [
 
 [[package]]
 name = "queenbee"
-version = "2.0.1"
+version = "2.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jsonschema" },
     { name = "pydantic" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/40/d3/f4d00630bd8c7284eddc9daf50525c73255d189937170e64fccbd7938dbe/queenbee-2.0.1.tar.gz", hash = "sha256:7ccd60f46e349029c2658336f84e29ebe244827cb3c51e0c3aedf36829e1b614", size = 51581, upload-time = "2026-02-25T22:15:36.787Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0f/c4/d644885b6e01728414f86cc99b0ad853809ef3b2919b6ffe032feb8ab704/queenbee-2.0.0.tar.gz", hash = "sha256:81a9fb5e81f54faf0987394a0d82ee9d570bf41f925b4ac3c10ec8e63b7d1b6d", size = 51255, upload-time = "2026-02-12T21:22:30.817Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/25/2e/be49a64b95e9da7e4e19f278dab91e16f3063955a78f221d067766681818/queenbee-2.0.1-py3-none-any.whl", hash = "sha256:9fe7b52bb97338484965f1c4b9a00035887455aa917a29d1650b9e3423d7028e", size = 84403, upload-time = "2026-02-25T22:15:37.956Z" },
+    { url = "https://files.pythonhosted.org/packages/4c/c1/14ab8716847b0c50e96dff285f80e82bfa3524336cb195c966e1830d7f87/queenbee-2.0.0-py3-none-any.whl", hash = "sha256:fa34da47e5d7989dd85d4d134e60cf24fbc19adf7214892a0eff3d6243eafdc9", size = 84355, upload-time = "2026-02-12T21:22:32.166Z" },
 ]
 
 [[package]]
 name = "queenbee-local"
-version = "1.0.2"
+version = "1.0.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -828,9 +806,9 @@ dependencies = [
     { name = "luigi" },
     { name = "queenbee" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b9/60/161eda37dfe246a4664dbef8b658cb1eaafe117a2ccb239482b38d4a1b22/queenbee_local-1.0.2.tar.gz", hash = "sha256:1ecdf3c9ff61cd441ae6f6e60c28f349bea0e616b8c0e923441267a05398def6", size = 27810, upload-time = "2026-02-24T22:52:31.404Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/95/0c/29a7e167d182e607706560f7232646ef246a84bb6c248f4d833d3e752216/queenbee_local-1.0.1.tar.gz", hash = "sha256:b9f8d21c0cdb62c78fb7b4ce24046723e9ce25104ca8d314c9025b5f999cb394", size = 27819, upload-time = "2026-02-24T17:21:06.65Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/da/8f/e3adabff89e6fe9574b1bacc06c918cbbe7b37cb76e97dfcb8dcca97e245/queenbee_local-1.0.2-py2.py3-none-any.whl", hash = "sha256:cb7da4ab61444680b1412729f43e87cfb9cdfd0f3dc068b6f0d3197ac27e4f67", size = 23538, upload-time = "2026-02-24T22:52:30.396Z" },
+    { url = "https://files.pythonhosted.org/packages/8d/a0/f60ed4ccfd25a32c4866ce300bc7836033053929be7dd045d9d84ad09e8f/queenbee_local-1.0.1-py2.py3-none-any.whl", hash = "sha256:b3a61b88f577ccffbae4285dd1f2851d25e6fc7771f815197b072141f032a88e", size = 23535, upload-time = "2026-02-24T17:21:05.548Z" },
 ]
 
 [[package]]
@@ -868,6 +846,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/04/1d/9d12b0a337bab46f4769f8857f4007e3b2d639e14f9a44a0efe157696e64/rpds_py-2026.5.1-cp312-cp312-win32.whl", hash = "sha256:6736718bd4fc49cbcb538ba30516fdbef161522acefb739657d48b97bd864fed", size = 212734, upload-time = "2026-05-28T11:59:29.689Z" },
     { url = "https://files.pythonhosted.org/packages/c5/93/e4116f2de7f56bc7406a76033dc501811ddeb22b7f056b92d632871ebb0c/rpds_py-2026.5.1-cp312-cp312-win_amd64.whl", hash = "sha256:0a7d1eec967df0e9b22614a5e177622e0c89611d03727fa0cb48e45028907870", size = 229045, upload-time = "2026-05-28T11:59:31.033Z" },
     { url = "https://files.pythonhosted.org/packages/cb/53/6c3419d85eb2ec5938a37627c585b42d76a63bb731d6e42ed4b079ebf486/rpds_py-2026.5.1-cp312-cp312-win_arm64.whl", hash = "sha256:1841d067089e117142d79b98aa0df2f08b52f2ecc1819dd2700636c0db74a473", size = 223967, upload-time = "2026-05-28T11:59:32.318Z" },
+]
+
+[[package]]
+name = "setuptools"
+version = "84.2.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/70/b3/c19426f783614d625699a4b247faf628ea9ab1db228674491767b417f9e1/setuptools-84.2.1.tar.gz", hash = "sha256:3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc", size = 1230289, upload-time = "2026-10-20T19:01:37.742Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl", hash = "sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2", size = 876263, upload-time = "2026-10-20T19:01:35.678Z" },
 ]
 
 [[package]]
@@ -915,6 +902,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/87/d7/0535a28b1f5f24f6612fb3ff1e89fb1a8d160fee0f976e0aa6803862134b/tqdm-4.68.3.tar.gz", hash = "sha256:00dfa48452b6b6cfae3dd9885636c23d3422d1ec97c66d96818cbd5e0821d482", size = 170596, upload-time = "2026-06-17T07:36:52.105Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d8/8e/bb97bb0c71802080bfc8952937d174e49cfc50de5c951dd47b2496f0dcdb/tqdm-4.68.3-py3-none-any.whl", hash = "sha256:39832cc2def2789a6f29df83f172db7416cea70052c0907a57801c5f2fdccb03", size = 78337, upload-time = "2026-06-17T07:36:50.132Z" },
+]
+
+[[package]]
+name = "types-tqdm"
+version = "4.70.0.20261227"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/2a/c9/e95eb7cae4293b15c018e6c80b7c26776661e13ae45386aa838b0b79d76a/types_tqdm-4.70.0.20261227.tar.gz", hash = "sha256:7b942ae7243f1280ed110c7ab9db302cd6660f218816c48728ad9ef7a2b0b230", size = 20743, upload-time = "2026-12-27T07:55:58.277Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/95/45/2f78b9df54429f2a6681f4cf895363f9d7a53aac9bc3a1fcb4137a9843dd/types_tqdm-4.70.0.20261227-py3-none-any.whl", hash = "sha256:a34c87f59622dd09c338066eb0fd273f9134fc7293637145a3eee4b2cdc951ef", size = 25786, upload-time = "2026-12-27T07:55:57.495Z" },
 ]
 
 [[package]]

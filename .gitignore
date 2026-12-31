@@ -1,13 +1,10 @@
-# Custom .gitignore for Myself
+# Custom .gitignore
 # AI agent related files
-/agent/
-/.agent/
-/agent.*
-/.agent.*
+AGENTS.md
 
-# Check files for myself
-/_check*.py
-/_check_outputs/
+# for myself
+/yp_*
+/outputs/*
 
 # Byte-compiled / optimized files
 __pycache__/

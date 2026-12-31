@@ -31,7 +31,17 @@ Install the latest version directly from GitHub with `pip`:
 pip install git+https://github.com/YuP2905/elytra-component.git
 ```
 
-For projects managed by `uv`:
+This can take a few minutes, because `pip` tries many package versions.
+
+For projects managed by `uv`, add this setting to the `pyproject.toml` of your project:
+
+```toml
+[tool.uv]
+# Keeps SyntaxWarnings of other packages away.
+compile-bytecode = true
+```
+
+Then add the package:
 
 ```cmd
 uv add git+https://github.com/YuP2905/elytra-component.git
@@ -45,15 +55,15 @@ cd elytra-component
 pip install .
 ```
 
-For an editable development installation:
+For an editable development installation with the tested package versions, run this in the source folder:
 
 ```cmd
-pip install -e .
+uv sync
 ```
 
-These commands install `elytra-component` and its Python dependencies from the GitHub repository. Python 3.12 is required.
+These commands install `elytra-component` and its Python dependencies. Python 3.12 is required. The Ladybug Tools packages are those of the formal [Ladybug Tools 1.10.0 release](https://discourse.ladybug.tools/t/ladybug-tools-for-grasshopper-1-10-0-release/40026).
 
-The Python package itself does not include the OpenStudio, EnergyPlus, or Radiance runtimes. To run new Energy or Radiance simulations, make sure the target environment already has the corresponding simulation engines installed and configured.
+The Python package itself does not include the OpenStudio, EnergyPlus, or Radiance runtimes. To run new Energy or Radiance simulations, the engines have to be available as described in [Runtime Modes](#runtime-modes).
 
 If you only read existing simulation results, OpenStudio, EnergyPlus, and Radiance do not need to be configured.
 
@@ -62,14 +72,39 @@ If you only read existing simulation results, OpenStudio, EnergyPlus, and Radian
 `elytra-component` supports three usage modes:
 
 1. [Mode 1: Ladybug Tools / Pollination](#mode-1-ladybug-tools--pollination)
-2. [Mode 2: Manual OpenStudio, EnergyPlus, and Radiance Configuration](#mode-2-manual-openstudio-energyplus-and-radiance-configuration)
+2. [Mode 2: Your Own Engines](#mode-2-your-own-engines)
 3. [Mode 3: Read Existing Simulation Results Only](#mode-3-read-existing-simulation-results-only)
 
 The first two modes can run Energy and Radiance simulations. The third mode only uses result reading and post-processing features.
 
+[usage_ex_1.py](usage_ex_1.py) is a complete example for Mode 1, and [usage_ex_2.py](usage_ex_2.py) for Mode 2. To run many models, see [Several Simulations](#several-simulations).
+
+`elytra-component 0.1.0` needs the engines of Ladybug Tools 1.10.0:
+
+```text
+OpenStudio CLI: 3.10.0
+OpenStudio bundled EnergyPlus: 25.1.0
+Radiance: 5.4, 2023-11-05 LBNL
+```
+
+If you use other versions, validate them yourself.
+
+To see which engines your program uses, add this to it:
+
+```python
+from honeybee_energy.config import folders as energy_folders
+from honeybee_radiance.config import folders as radiance_folders
+
+print(energy_folders.openstudio_exe, energy_folders.openstudio_version_str)
+print(energy_folders.energyplus_exe, energy_folders.energyplus_version_str)
+print(radiance_folders.radbin_path, radiance_folders.radiance_version_str)
+```
+
+`None` means that the engine was not found.
+
 ## Mode 1: Ladybug Tools / Pollination
 
-On Windows, the official Ladybug Tools / Pollination installation is recommended as the simulation runtime source.
+If Ladybug Tools 1.10.0 is installed, its engines are found automatically. Nothing has to be configured.
 
 The default installation root is usually:
 
@@ -77,7 +112,7 @@ The default installation root is usually:
 %LBT_ROOT% = C:\Program Files\ladybug_tools
 ```
 
-This installation folder contains OpenStudio, EnergyPlus, Radiance, OpenStudio measures, and the official Ladybug Tools Python environment. `elytra-component` does not run inside Rhino or Grasshopper, and it does not depend on Grasshopper component execution logic. It only reuses the simulation runtimes and resource files in this installation folder.
+This installation folder contains OpenStudio, EnergyPlus, Radiance, OpenStudio measures, and the official Ladybug Tools Python environment. `elytra-component` does not run inside Rhino or Grasshopper, and it does not depend on Grasshopper component execution logic. It only reuses the simulation runtimes and resource files in this installation folder. It runs in its own Python 3.12 environment and not in the Python 3.10 of the installation.
 
 Therefore, Rhino / Grasshopper can be used as a source of HBJSON models, but it is not the runtime environment of `elytra-component`.
 
@@ -103,70 +138,167 @@ Where:
 - `radiance\lib` provides the library files required by Radiance.
 - `resources\measures` provides the measures used by Honeybee Energy / OpenStudio workflows.
 
-## Mode 2: Manual OpenStudio, EnergyPlus, and Radiance Configuration
+If the installation contains other engine versions, leave it as it is and use [Mode 2](#mode-2-your-own-engines).
 
-If you do not use the runtimes from a Ladybug Tools / Pollination installation, you can manually configure OpenStudio, EnergyPlus, and Radiance.
+## Mode 2: Your Own Engines
 
-For `elytra-component 0.1.0`, the following versions are recommended:
+Use this mode if Ladybug Tools is not installed, if it contains other engine versions, or if simulations should not depend on it. Select the engines in your own code, before the first simulation:
+
+```python
+from elytra_component.honeybee.core import configure_runtime
+
+configure_runtime(r"D:\path\to\engines")
+```
+
+Nothing is saved to disk. The setting applies to this program only, so a new Python environment needs no extra step, and other programs such as Grasshopper keep their own engines.
+
+To change single engines, name only these. The others stay as they are:
+
+```python
+configure_runtime(
+    openstudio_path=r"D:\path\to\openstudio\bin",
+    radiance_path=r"D:\path\to\radiance",
+)
+```
+
+`openstudio_path` also selects the EnergyPlus that comes with this OpenStudio. Use `energyplus_path` for another one.
+
+To create the engine folder:
+
+1. Download the official archives:
+   - OpenStudio with EnergyPlus: `OpenStudio-3.10.0+86d7e215a1-Windows.tar.gz` from [OpenStudio 3.10.0](https://github.com/NatLabRockies/OpenStudio/releases/tag/v3.10.0)
+   - Radiance: `Radiance_4ee32974_Windows.zip` from [Radiance 5.4](https://github.com/LBNL-ETA/Radiance/releases/tag/rad5R4)
+   - Measures: the source code of [lbt-measures 0.3.2](https://github.com/ladybug-tools/lbt-measures/releases/tag/v0.3.2) and [honeybee-openstudio-gem 2.38.23](https://github.com/ladybug-tools/honeybee-openstudio-gem/releases/tag/v2.38.23)
+
+2. Extract them into one folder of your choice, with these folder names. The four folders in `lib` of lbt-measures belong directly in `measures`:
+
+   ```text
+   D:\path\to\engines
+   ├─ openstudio
+   │  ├─ bin
+   │  └─ EnergyPlus
+   ├─ radiance
+   │  ├─ bin
+   │  └─ lib
+   └─ resources
+      └─ measures
+         ├─ efficiency_standard
+         ├─ honeybee_openstudio_gem
+         │  └─ lib
+         ├─ inject_idf
+         ├─ openstudio_results
+         └─ view_data
+   ```
+
+Linux support is planned but not tested yet. The folder layout and the code are the same there, with the Linux archives of the same releases.
+
+## Output Folder
+
+Use `folder` to choose where a simulation writes its results:
+
+```python
+files = write_hbjson_2_osm(hbjson_file, epw_file, folder="outputs/energy")
+energy = run_energy_simulation(files, epw_file)
+
+daylight = run_pit_grid(hbjson_file, sky, folder="outputs/radiance")
+```
+
+| Function | Results with `folder="outputs"` |
+| --- | --- |
+| `write_hbjson_2_osm`, then `run_energy_simulation` | `outputs/run` |
+| `run_osm_simulation` | `outputs/run` |
+| `run_idf_simulation` | `outputs` |
+| `run_pit_grid` | `outputs/point_in_time_grid` |
+| `run_annual` | `outputs/annual_daylight_enhanced` |
+| Other Radiance functions | `outputs/<name of the recipe>` |
+
+`run_osw_simulation` has no `folder`. It uses the folder of the OSW file, because the paths in this file are relative to it.
+
+A new run replaces its own previous results and leaves other files in the folder alone.
+
+Without `folder`, the results of an HBJSON model are written to the default simulation folder, in a subfolder named after the model. The results of an IDF or OSM file are written next to this file. To change the default simulation folder:
+
+```python
+configure_runtime(simulation_folder=r"D:\path\to\simulations")
+```
+
+## Standard Data
+
+Constructions, schedules, and program types that your code uses by name, for example with `schedule_by_identifier("Always On")`, come from the official data of Ladybug Tools. If Ladybug Tools is not installed, for example on Linux, they come from the Python packages that are installed together with `elytra-component`.
+
+To add your own data, name its folder:
+
+```python
+configure_runtime(standards_folder=r"D:\path\to\standards")
+```
+
+All six subfolders have to exist, but they can be empty:
 
 ```text
-OpenStudio CLI: 3.10.0
-OpenStudio bundled EnergyPlus: 25.1.0
-Radiance: 5.4, 2023-11-05 LBNL
+D:\path\to\standards
+├─ constructions
+├─ constructionsets
+├─ schedules
+├─ programtypes
+├─ modifiers
+└─ modifiersets
 ```
 
-If you use other versions, validate them yourself.
+Without this setting, your own data comes from `%APPDATA%\ladybug_tools\standards` on Windows, the library that Grasshopper also uses.
 
-### Configure OpenStudio and EnergyPlus
+An HBJSON model contains its own constructions, schedules, and program types, so this setting does not change its simulation.
 
-Honeybee Energy resolves OpenStudio and EnergyPlus paths through `honeybee_energy.config`:
+## Progress Bar
+
+Every simulation shows a progress bar, which is as wide as the terminal. While the engine runs, its messages appear above the bar:
+
+```text
+INFO:     EnergyPlus started: D:\outputs\energy\run
+INFO:     EnergyPlus: Beginning Primary Simulation
+INFO:     EnergyPlus: Starting Simulation at 01/01/2006 for RUN PERIOD 1
+INFO:     EnergyPlus: Continuing Simulation at 01/31/2006 for RUN PERIOD 1
+EnergyPlus:   8%|██▋                             | 30/365 [00:03<00:33, 10.00day/s, 01/31]
+```
+
+EnergyPlus counts the simulated days, and Radiance the steps of its recipe:
+
+```text
+INFO:     point_in_time_grid: ...finished running CreateOctree in 0:00:01
+INFO:     point_in_time_grid: Started running PointInTimeGridRayTracingLoop...
+point_in_time_grid:  62%|███████████████▋         | 5/8 [00:07, PointInTimeGridRayTracingLoop]
+```
+
+A recipe divides many sensors into parts and runs some steps once for each part. The bar then shows how many of the parts are finished, for example `DirectSky 3/10`. The steps take very different times, so this bar shows no remaining time.
+
+If the model uses measures, OpenStudio runs EnergyPlus and keeps its messages until the end. During such a run, the bar and the log only show the simulated date.
+
+All functions that run a simulation have these two parameters:
+
+- `leave` tells whether the finished bar stays on the screen. By default, it stays, but it disappears if it is inside another `tqdm` loop. `True` always keeps it, and `False` always removes it.
+- `silent=True` keeps the messages of the run out of the log, for example in a long loop. The bar is still shown, and so is an error. To hide the bar, too, set the environment variable `TQDM_DISABLE=1`.
+
+If a simulation fails, the function raises an error with the reason that the engine printed.
+
+## Log Messages
+
+Messages are written above the progress bars. Your own code can use the same logger:
 
 ```python
-from honeybee_energy.config import folders
+from elytra_component.logger import logger
 
-print(folders.openstudio_path)
-print(folders.openstudio_exe)
-print(folders.openstudio_version_str)
-print(folders.energyplus_path)
-print(folders.energyplus_exe)
-print(folders.energyplus_version_str)
+logger.info("My message")
+
+logger.setLevel("DEBUG")    # Also shows the details that the engines print.
+logger.setLevel("WARNING")  # Only shows problems and the progress bars.
 ```
 
-If the resolved runtime is not the target runtime, set it explicitly before running simulations:
+[usage_ex_3.py](usage_ex_3.py) also writes the messages to a file.
 
-```python
-from honeybee_energy.config import folders
+## Several Simulations
 
-folders.openstudio_path = r"C:\path\to\openstudio\bin"
-folders.energyplus_path = r"C:\path\to\openstudio\EnergyPlus"
-```
+[usage_ex_3.py](usage_ex_3.py) runs several Energy simulations, one after another or at the same time. Give each of them its own `folder`.
 
-Here, `openstudio_path` should point to the folder containing `openstudio.exe`, and `energyplus_path` should point to the folder containing `energyplus.exe` and `Energy+.idd`.
-
-### Configure Radiance
-
-Honeybee Radiance resolves Radiance paths through `honeybee_radiance.config`:
-
-```python
-from honeybee_radiance.config import folders
-
-print(folders.radiance_path)
-print(folders.radbin_path)
-print(folders.radlib_path)
-print(folders.radiance_version_str)
-```
-
-If the resolved runtime is not the target runtime, set the Radiance root directory explicitly before running simulations:
-
-```python
-from honeybee_radiance.config import folders
-
-folders.radiance_path = r"C:\path\to\radiance"
-```
-
-The Radiance root directory should contain both `bin` and `lib` subfolders. `radbin_path` should point to the Radiance command-line tool folder, and `radlib_path` should point to the Radiance library folder.
-
-`RAYPATH` only affects the Radiance library search path and cannot replace `radbin_path`.
+Run Radiance simulations only one after another. Each of them already uses all processor cores, and two recipes that run at the same time can disturb each other.
 
 ## Mode 3: Read Existing Simulation Results Only
 

@@ -83,7 +83,7 @@ _RESULT_DATE = re.compile(rb"\n2, *(\d+), *(\d+), *(\d+),")
 # Separates the model in an IDF file from the strings that a user adds. The next
 # run replaces everything below it, so that the strings do not pile up.
 # 在 IDF 文件里分隔模型和用户添加的文本. 下次运行会替换它下面的全部内容, 避免越加越多.
-_ADDED_TEXT_HEADING = b"\n! Added by elytra-component, the next run replaces it.\n"
+_ADDED_TEXT_HEADING = b"\n! Added by elytra, the next run replaces it.\n"
 
 # EnergyPlus writes these files in every run, but nobody needs them: the values in the
 # .eso and .mtr files are also in the SQL file, and the others are notes for developers.

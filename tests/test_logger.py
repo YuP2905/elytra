@@ -8,7 +8,7 @@ import sys
 import pytest
 from tqdm import tqdm
 
-from elytra_component.logger import LevelPrefixFormatter, logger
+from elytra.logger import LevelPrefixFormatter, logger
 
 
 def test_message_is_written_above_a_progress_bar(

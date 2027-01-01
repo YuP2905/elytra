@@ -8,14 +8,14 @@ from pathlib import Path
 
 from tqdm import tqdm
 
-from elytra_component.honeybee.energy import (
+from elytra.honeybee.energy import (
     load_custom_result,
     run_energy_simulation,
     simulation_output,
     simulation_parameter,
     write_hbjson_2_osm,
 )
-from elytra_component.logger import LevelPrefixFormatter, logger
+from elytra.logger import LevelPrefixFormatter, logger
 
 EXAMPLE_DIR = Path(__file__).parent / "example"
 HBJSON = EXAMPLE_DIR / "model" / "baseline.hbjson"

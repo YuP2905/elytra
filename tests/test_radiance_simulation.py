@@ -29,7 +29,7 @@ import numpy as np
 import pytest
 from tqdm import tqdm
 
-from elytra_component.honeybee.radiance import (
+from elytra.honeybee.radiance import (
     annual_metrics,
     certain_illuminance,
     read_annual_metrics,
@@ -45,8 +45,8 @@ from elytra_component.honeybee.radiance import (
     run_pit_grid,
     wea_from_epw,
 )
-from elytra_component.honeybee.radiance.simulation import run as radiance_run
-from elytra_component.honeybee.radiance.typing import PitResult
+from elytra.honeybee.radiance.simulation import run as radiance_run
+from elytra.honeybee.radiance.typing import PitResult
 
 # What stays of a run: the results, the metrics of them, and an overview.
 RESULT_NAMES = {"results", "metrics", "grid_summary.csv"}

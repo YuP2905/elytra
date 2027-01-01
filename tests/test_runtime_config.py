@@ -31,16 +31,16 @@ from lbt_recipes.version import (
     RADIANCE_DATE,
 )
 
-from elytra_component.honeybee.core import configure_runtime
-from elytra_component.honeybee.core.config import (
+from elytra.honeybee.core import configure_runtime
+from elytra.honeybee.core.config import (
     STANDARDS_MODULES,
     recipe_environment,
 )
-from elytra_component.honeybee.energy import (
+from elytra.honeybee.energy import (
     run_idf_simulation,
     write_hbjson_2_osm,
 )
-from elytra_component.honeybee.energy.simulation import run as energy_run
+from elytra.honeybee.energy.simulation import run as energy_run
 
 
 @pytest.fixture(autouse=True)

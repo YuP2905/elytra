@@ -1,5 +1,5 @@
 [project]
-name = "elytra-component"
+name = "elytra"
 version = "0.1.0"
 description = "Modern Python workflow helpers for Honeybee Energy and Radiance simulations."
 readme = "README.md"
@@ -39,7 +39,7 @@ dev = [
 
 [tool.pyright]
 include = [
-    "elytra_component",
+    "elytra",
     "tests",
 ]
 pythonVersion = "3.12"

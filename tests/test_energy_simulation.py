@@ -31,7 +31,7 @@ from honeybee_energy.properties.room import RoomEnergyProperties
 from honeybee_energy.result.match import match_faces_to_data
 from honeybee_energy.shw import SHWSystem
 
-from elytra_component.honeybee.energy import (
+from elytra.honeybee.energy import (
     load_energy_sql_comfort_results,
     load_energy_sql_faces_results,
     load_energy_sql_room_results,
@@ -47,13 +47,13 @@ from elytra_component.honeybee.energy import (
     sizing_parameter,
     write_hbjson_2_osm,
 )
-from elytra_component.honeybee.energy.simulation import run as energy_run
-from elytra_component.honeybee.energy.typing import (
+from elytra.honeybee.energy.simulation import run as energy_run
+from elytra.honeybee.energy.typing import (
     ComfortResultName,
     EnergyResultName,
     FaceResultName,
 )
-from elytra_component.ladybug.io import weather_to_ddy
+from elytra.ladybug.io import weather_to_ddy
 
 # One week, so that EnergyPlus needs less than a second.
 WEEK = simulation_parameter(

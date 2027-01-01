@@ -81,7 +81,7 @@ class TqdmHandler(logging.Handler):
             self.handleError(record)
 
 
-logger = logging.getLogger("elytra_component")
+logger = logging.getLogger("elytra")
 logger.setLevel(logging.DEBUG)
 # Otherwise the root logger could show every message again.
 # 否则 root logger 可能会再显示一次每条日志.

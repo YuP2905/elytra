@@ -5,16 +5,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from elytra_component.honeybee.energy import (
+from elytra.honeybee.energy import (
     run_energy_simulation,
     write_hbjson_2_osm,
 )
-from elytra_component.honeybee.radiance import (
+from elytra.honeybee.radiance import (
     certain_illuminance,
     read_pit_results,
     run_pit_grid,
 )
-from elytra_component.logger import logger
+from elytra.logger import logger
 from honeybee_energy.config import folders as energy_folders
 from honeybee_radiance.config import folders as radiance_folders
 

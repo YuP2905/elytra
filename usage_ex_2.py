@@ -5,18 +5,18 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from elytra_component.honeybee.core import configure_runtime
-from elytra_component.honeybee.energy import (
+from elytra.honeybee.core import configure_runtime
+from elytra.honeybee.energy import (
     run_energy_simulation,
     write_hbjson_2_osm,
 )
-from elytra_component.honeybee.radiance import (
+from elytra.honeybee.radiance import (
     load_sun_up_hours,
     read_annual_raw,
     run_annual,
 )
-from elytra_component.ladybug.data import calculate_hoy
-from elytra_component.logger import logger
+from elytra.ladybug.data import calculate_hoy
+from elytra.logger import logger
 from honeybee_energy.config import folders as energy_folders
 from honeybee_radiance.config import folders as radiance_folders
 

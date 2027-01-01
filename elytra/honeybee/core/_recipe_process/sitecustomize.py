@@ -18,7 +18,7 @@ _PROGRAM = os.path.basename(sys.argv[0])
 try:
     # Hides the warnings of outdated code. The rules are in honeybee/_warning.py.
     # 隐藏过时代码的警告, 规则在 honeybee/_warning.py.
-    import elytra_component.honeybee
+    import elytra.honeybee
 
     if _PROGRAM.startswith("honeybee-radiance"):
         # Honeybee and Ladybug always load their extensions.

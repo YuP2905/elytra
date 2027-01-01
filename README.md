@@ -1,8 +1,8 @@
-<img src="assets/logo.svg" alt="Elytra Component logo" width="160" style="margin: 20px;" />
+<img src="assets/logo.svg" alt="Elytra logo" width="160" style="margin: 20px;" />
 
 [![GitHub repository](https://img.shields.io/badge/GitHub-elytra-181717)](https://github.com/YuP2905/elytra) [![Python version](https://img.shields.io/badge/python-3.12-blue)](https://www.python.org/downloads/release/python-3120/) [![Documentation](https://img.shields.io/badge/docs-README-brightgreen)](#installation)
 
-`elytra-component` is a Python toolkit for batch building performance simulation. It is used to run Honeybee Energy and Honeybee Radiance workflows outside Rhino and Grasshopper.
+`elytra` is a Python toolkit for batch building performance simulation. It is used to run Honeybee Energy and Honeybee Radiance workflows outside Rhino and Grasshopper.
 
 It focuses on OpenStudio / EnergyPlus and Radiance batch simulation and result reading.
 
@@ -15,11 +15,11 @@ It focuses on OpenStudio / EnergyPlus and Radiance batch simulation and result r
 - Compute daylight metrics such as DA, cDA, UDI, ASE, and sDA from Radiance annual illuminance matrices.
 - Support parametric studies, batch simulation, and result aggregation. It can be used as a simulation evaluation backend for optimization algorithms, machine learning, deep learning, reinforcement learning, and similar methods, providing reusable result data and performance metrics.
 
-`elytra-component` is a lightweight wrapper layer built on top of the Ladybug Tools ecosystem. It does not reimplement the core capabilities of Honeybee, OpenStudio, EnergyPlus, Radiance, or lbt-recipes. Instead, it provides Python interfaces that are more suitable for batch simulation, scripted execution, and result reading on top of these official tools and runtimes.
+`elytra` is a lightweight wrapper layer built on top of the Ladybug Tools ecosystem. It does not reimplement the core capabilities of Honeybee, OpenStudio, EnergyPlus, Radiance, or lbt-recipes. Instead, it provides Python interfaces that are more suitable for batch simulation, scripted execution, and result reading on top of these official tools and runtimes.
 
 The goal of this package is to reuse and organize upstream project capabilities, not to replace or weaken upstream project contributions. The related simulation capabilities, model structures, recipe system, and runtimes all come from Ladybug Tools and its official dependency ecosystem.
 
-`elytra-component` is not responsible for Honeybee model creation, general geometry modeling, or visualization wrappers. It also does not replace Honeybee, OpenStudio, EnergyPlus, Radiance, or lbt-recipes.
+`elytra` is not responsible for Honeybee model creation, general geometry modeling, or visualization wrappers. It also does not replace Honeybee, OpenStudio, EnergyPlus, Radiance, or lbt-recipes.
 
 This package uses existing HBJSON files as input. HBJSON files can come from Rhino/Grasshopper, the Honeybee Python SDK, or any other modeling workflow compatible with Honeybee Schema.
 
@@ -51,7 +51,7 @@ For an editable development installation, run this in the source folder:
 uv sync
 ```
 
-These commands install `elytra-component` and its Python dependencies. Python 3.12 is required. The Ladybug Tools packages are those of the formal [Ladybug Tools 1.10.0 release](https://discourse.ladybug.tools/t/ladybug-tools-for-grasshopper-1-10-0-release/40026).
+These commands install `elytra` and its Python dependencies. Python 3.12 is required. The Ladybug Tools packages are those of the formal [Ladybug Tools 1.10.0 release](https://discourse.ladybug.tools/t/ladybug-tools-for-grasshopper-1-10-0-release/40026).
 
 The Python package itself does not include the OpenStudio, EnergyPlus, or Radiance runtimes. To run new Energy or Radiance simulations, the engines have to be available as described in [Runtime Modes](#runtime-modes).
 
@@ -59,7 +59,7 @@ If you only read existing simulation results, OpenStudio, EnergyPlus, and Radian
 
 ## Runtime Modes
 
-`elytra-component` supports three usage modes:
+`elytra` supports three usage modes:
 
 1. [Mode 1: Ladybug Tools / Pollination](#mode-1-ladybug-tools--pollination)
 2. [Mode 2: Your Own Engines](#mode-2-your-own-engines)
@@ -100,9 +100,9 @@ The default installation root is usually:
 %LBT_ROOT% = C:\Program Files\ladybug_tools
 ```
 
-This installation folder contains OpenStudio, EnergyPlus, Radiance, OpenStudio measures, and the official Ladybug Tools Python environment. `elytra-component` does not run inside Rhino or Grasshopper, and it does not depend on Grasshopper component execution logic. It only reuses the simulation runtimes and resource files in this installation folder. It runs in its own Python 3.12 environment, not in the Python 3.10 of the installation.
+This installation folder contains OpenStudio, EnergyPlus, Radiance, OpenStudio measures, and the official Ladybug Tools Python environment. `elytra` does not run inside Rhino or Grasshopper, and it does not depend on Grasshopper component execution logic. It only reuses the simulation runtimes and resource files in this installation folder. It runs in its own Python 3.12 environment, not in the Python 3.10 of the installation.
 
-Therefore, Rhino / Grasshopper can be used as a source of HBJSON models, but it is not the runtime environment of `elytra-component`.
+Therefore, Rhino / Grasshopper can be used as a source of HBJSON models, but it is not the runtime environment of `elytra`.
 
 The paths directly related to this package are mainly:
 
@@ -133,7 +133,7 @@ If the installation contains other engine versions, use [Mode 2](#mode-2-your-ow
 Use this mode if Ladybug Tools is not installed, contains other engine versions, or should not be used. Select the engines before the first simulation:
 
 ```python
-from elytra_component.honeybee.core import configure_runtime
+from elytra.honeybee.core import configure_runtime
 
 configure_runtime(r"D:\path\to\engines")
 ```
@@ -182,7 +182,7 @@ Linux is not tested yet. It needs the Linux archives of the same releases in the
 
 ## Mode 3: Read Existing Simulation Results Only
 
-If Energy or Radiance simulations have already been completed in another environment, you can use only the result reading and post-processing features of `elytra-component`.
+If Energy or Radiance simulations have already been completed in another environment, you can use only the result reading and post-processing features of `elytra`.
 
 This mode does not require OpenStudio, EnergyPlus, or Radiance runtimes to be configured.
 
@@ -288,7 +288,7 @@ Changes of the model or the parameters are not detected. Use a new `folder` for 
 
 ## Standard Data
 
-Constructions, schedules, and program types that are loaded by name, for example with `schedule_by_identifier("Always On")`, come from the official data of Ladybug Tools. Without a Ladybug Tools installation, they come from the Python packages installed with `elytra-component`.
+Constructions, schedules, and program types that are loaded by name, for example with `schedule_by_identifier("Always On")`, come from the official data of Ladybug Tools. Without a Ladybug Tools installation, they come from the Python packages installed with `elytra`.
 
 To add your own data:
 
@@ -364,7 +364,7 @@ A failed simulation raises a `RuntimeError` with the error text of the engine.
 To change the level and to log your own messages:
 
 ```python
-from elytra_component.logger import logger
+from elytra.logger import logger
 
 logger.setLevel("INFO")
 logger.info("My message")
@@ -377,7 +377,7 @@ These messages are hidden:
 - The `gendaymtx` warnings about night hours in `run_direct_sun_hours`
 - The path of a temporary folder in Radiance recipes
 
-All rules are in [_warning.py](elytra_component/honeybee/_warning.py).
+All rules are in [_warning.py](elytra/honeybee/_warning.py).
 
 ## Several Simulations
 

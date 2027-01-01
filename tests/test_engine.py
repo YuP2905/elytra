@@ -18,8 +18,8 @@ from typing import (
 import pytest
 from tqdm import tqdm
 
-from elytra_component.honeybee.core.engine import delete_paths, run_engine
-from elytra_component.logger import logger
+from elytra.honeybee.core.engine import delete_paths, run_engine
+from elytra.logger import logger
 
 TWO_DAYS = "print('day'); print('detail'); print('day')"
 

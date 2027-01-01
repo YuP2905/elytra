@@ -182,7 +182,7 @@ wheels = [
 ]
 
 [[package]]
-name = "elytra-component"
+name = "elytra"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

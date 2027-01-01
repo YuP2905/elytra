@@ -45,12 +45,17 @@ from tqdm import tqdm
 from honeybee.config import folders as hb_folders
 from honeybee_energy.config import folders as energy_folders
 from ....logger import logger
+from ..._warning import (
+    ENERGYPLUS_RULES,
+    LADYBUG_RULES,
+    OPENSTUDIO_RULES,
+    message_level,
+)
 from ...core.engine import delete_paths, run_engine
 
 import re
 import json
 import shutil
-import logging
 import openstudio
 
 # Guards sys.stdout and the logger of the OpenStudio SDK, which all threads share.
@@ -156,9 +161,10 @@ def _energyplus_progress(
     def read_line(bar: "tqdm[NoReturn]", line: str) -> Tuple[int, str]:
         nonlocal first_date
 
-        # Several of these lines follow every date, and nothing in them is new.
+        level = message_level(ENERGYPLUS_RULES, line)
+        # Several of these lines follow every date, which stays in the bar.
         if line.startswith("Updating"):
-            return logging.DEBUG, line
+            return level, line
 
         simulated_date = _SIMULATED_DATE.search(line)
         if simulated_date is None:
@@ -166,10 +172,7 @@ def _energyplus_progress(
                 shorten(line, 30, placeholder="..."),
                 refresh=False,
             )
-            return (
-                logging.DEBUG if line.startswith("Warming up") else logging.INFO,
-                line,
-            )
+            return level, line
 
         date = datetime.strptime(simulated_date[1], "%m/%d/%Y")
         if first_date is None:
@@ -178,7 +181,7 @@ def _energyplus_progress(
 
         bar.n = max(bar.n, min((date - first_date).days, (bar.total or 1) - 1))
         bar.set_postfix_str(f"{date:%m/%d}", refresh=False)
-        return logging.INFO, line
+        return level, line
 
     return read_line
 
@@ -330,7 +333,7 @@ def _run_idf(
         )
 
     if failure is not None:
-        _check_sim_err(folder / "eplusout.err")
+        _check_sim_err(folder / "eplusout.err", silent)
         raise RuntimeError(f"EnergyPlus failed in '{folder}':\n{failure}")
 
     return _result_files(folder)
@@ -387,8 +390,7 @@ def _run_osw(
         ],
         osw_path.parent,
         None if measures_only else "day",
-        # With EnergyPlus, the text is only a detail, because it comes at the end.
-        lambda _bar, line: (logging.INFO if measures_only else logging.DEBUG, line),
+        lambda _bar, line: (message_level(OPENSTUDIO_RULES, line), line),
         # The run period is unknown until OpenStudio has written the IDF file.
         total=1 if measures_only else 365,
         follow=None if measures_only else _result_progress(run_folder),
@@ -396,7 +398,7 @@ def _run_osw(
         leave=leave,
     )
     if failure is not None:
-        _check_sim_err(run_folder / "eplusout.err")
+        _check_sim_err(run_folder / "eplusout.err", silent)
         raise RuntimeError(f"OpenStudio failed in '{osw_path.parent}':\n{failure}")
     delete_paths(run_folder / name for name in _OPENSTUDIO_FILES)
     for name in ("generated_files", "reports"):
@@ -438,22 +440,29 @@ def _upstream_messages() -> Generator[None]:
             console.enable()
             messages.disable()
             for line in printed.getvalue().splitlines():
-                logger.info(f"Ladybug Tools: {line}")
-            for message in messages.logMessages():
-                # The SDK counts from 0 (warning) to 2 (fatal).
                 logger.log(
-                    logging.WARNING + 10 * message.logLevel(),
-                    f"OpenStudio: {message.logMessage()}",
+                    message_level(LADYBUG_RULES, line),
+                    f"Ladybug Tools: {line}",
+                )
+            for message in messages.logMessages():
+                # The OpenStudio program writes the level in this way.
+                level_name = ("Warn", "Error", "Fatal")[message.logLevel()]
+                line = f"<{level_name}> {message.logMessage()}"
+                logger.log(
+                    message_level(OPENSTUDIO_RULES, line),
+                    f"OpenStudio: {line}",
                 )
 
 
 def _check_sim_err(
-    err_file: Optional[Union[str, "PathLike[str]"]]
+    err_file: Optional[Union[str, "PathLike[str]"]],
+    silent: bool,
 ) -> Optional[str]:
-    """Read an EnergyPlus ERR file and raise on fatal errors.
+    """Log the problems in an EnergyPlus ERR file and raise on fatal errors.
 
     Args:
         err_file: Optional EnergyPlus ERR file path.
+        silent: Whether to hide the warnings. Severe errors are always shown.
 
     Returns:
         ERR file contents when an ERR file exists, otherwise ``None``.
@@ -496,6 +505,16 @@ def _check_sim_err(
 
     for version_note in version_notes:
         logger.warning(version_note)
+
+    if not silent:
+        # A long warning goes on in the next lines, which are marked with "~~~".
+        text = re.sub(r"\n[ *]*~~~[ *]*", " ", cast(str, err.file_contents))
+        for line in text.splitlines():
+            if "** Warning **" in line:
+                logger.log(
+                    message_level(ENERGYPLUS_RULES, line),
+                    f"EnergyPlus: {line.split('** Warning **')[1].strip()}",
+                )
 
     return err.file_contents
 
@@ -569,7 +588,8 @@ def write_hbjson_2_osm(
             if ddy_path.is_file() and ddy_error is not None:
                 warning_msg = (
                     "No ddy_file was input into the sim_par sizing parameters "
-                    "and the .ddy file next to the epw_file could not be parsed."
+                    "and the .ddy file next to the epw_file could not be parsed "
+                    f"({ddy_error})."
                 )
             elif ddy_path.is_file():
                 warning_msg = (
@@ -722,7 +742,7 @@ def run_energy_simulation(
         )
 
     err = Path(err) if err is not None else None
-    _check_sim_err(err)
+    _check_sim_err(err, silent)
 
     if sql is None:
         raise RuntimeError(
@@ -780,7 +800,7 @@ def run_idf_simulation(
     sql, zsz, rdd, html, err = _run_idf(idf_copy, Path(epw_path), silent, leave)
 
     err = Path(err) if err is not None else None
-    _check_sim_err(err)
+    _check_sim_err(err, silent)
     if sql is None:
         raise RuntimeError(
             f"EnergyPlus simulation did not generate an SQL file: {idf_copy}"
@@ -853,7 +873,7 @@ def run_osw_simulation(
 
     sql, zsz, rdd, html, err = _run_idf(idf_path, epw_path, silent, leave)
 
-    _check_sim_err(err)
+    _check_sim_err(err, silent)
 
     if sql is None:
         raise RuntimeError(
@@ -948,7 +968,7 @@ def run_osm_simulation(
 
     sql, zsz, rdd, html, err = _run_idf(idf_path, epw_path, silent, leave)
 
-    _check_sim_err(err)
+    _check_sim_err(err, silent)
 
     if sql is None:
         raise RuntimeError(

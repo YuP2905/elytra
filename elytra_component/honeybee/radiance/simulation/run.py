@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import ast
 from collections import Counter
-import logging
 import os
 from os import PathLike
 from pathlib import Path
@@ -45,6 +44,7 @@ from lbt_recipes.version import check_radiance_date
 from pollination_handlers.inputs.helper import write_sch_values_to_csv
 from tqdm import tqdm
 
+from ..._warning import RADIANCE_RULES, message_level
 from ...core.config import recipe_environment
 from ...core.engine import delete_paths, run_engine
 from ..config import (
@@ -111,9 +111,10 @@ def _recipe_progress() -> Callable[["tqdm[NoReturn]", str], Tuple[int, str]]:
     def read_line(bar: "tqdm[NoReturn]", line: str) -> Tuple[int, str]:
         # Most lines start with the date, the time, and INFO.
         text = line.split(" INFO: ", 1)[-1]
+        level = message_level(RADIANCE_RULES, text)
         step = _STEP.match(text)
         if step is None:
-            return logging.DEBUG, text
+            return level, text
         (started if step[1] == "Started" else finished)[step[2]] += 1
 
         done = round(sum(finished[name] / started[name] for name in started), 1)
@@ -130,7 +131,7 @@ def _recipe_progress() -> Callable[["tqdm[NoReturn]", str], Tuple[int, str]]:
         if len(running) > space:
             running = f"{running[:space - 3]}..."
         bar.set_postfix_str(running, refresh=False)
-        return logging.INFO, text
+        return level, text
 
     return read_line
 

@@ -5,9 +5,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from honeybee_energy.config import folders as energy_folders
-from honeybee_radiance.config import folders as radiance_folders
-
 from elytra_component.honeybee.core import configure_runtime
 from elytra_component.honeybee.energy import (
     run_energy_simulation,
@@ -19,6 +16,9 @@ from elytra_component.honeybee.radiance import (
     run_annual,
 )
 from elytra_component.ladybug.data import calculate_hoy
+from elytra_component.logger import logger
+from honeybee_energy.config import folders as energy_folders
+from honeybee_radiance.config import folders as radiance_folders
 
 EXAMPLE_DIR = Path(__file__).parent / "example"
 HBJSON = EXAMPLE_DIR / "model" / "baseline.hbjson"
@@ -27,6 +27,8 @@ EP_OUTPUT = Path("./outputs/usage_ex_2/energy")
 RD_OUTPUT = Path("./outputs/usage_ex_2/radiance")
 
 if __name__ == "__main__":
+    logger.setLevel("INFO")  # Hides the details that the engines print.
+
     # One folder with all engines. Call it once, before the first simulation.
     configure_runtime("D:\\LadybugEngines\\1.10.0")
 

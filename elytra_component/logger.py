@@ -64,7 +64,7 @@ class TqdmHandler(logging.Handler):
 
 
 logger = logging.getLogger("elytra_component")
-logger.setLevel(logging.INFO)
+logger.setLevel(logging.DEBUG)
 logger.propagate = False
 
 if not logger.handlers:

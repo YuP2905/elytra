@@ -8,12 +8,15 @@ from typing import (
     TYPE_CHECKING,
     cast,
 )
+import logging
 
 import numpy as np
 
+from ...logger import logger
+from .._warning import RADIANCE_RULES, message_level
 from .typing import DaylightMetrics
 
-with redirect_stderr(StringIO()):
+with redirect_stderr(StringIO()) as _printed:
     from honeybee_radiance_postprocess import IS_GPU as POSTPROCESS_IS_GPU
     from honeybee_radiance_postprocess import np as postprocess_np
     from honeybee_radiance_postprocess.metrics import (
@@ -24,6 +27,11 @@ with redirect_stderr(StringIO()):
         udi_lower_array2d,
         udi_upper_array2d,
     )
+
+# A program sets the level of its log only after the imports, so a detail would
+# always appear here.
+if message_level(RADIANCE_RULES, _printed.getvalue()) >= logging.WARNING:
+    logger.warning(_printed.getvalue())
 
 if TYPE_CHECKING:
     from pathlib import Path

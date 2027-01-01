@@ -35,10 +35,6 @@ dev = [
     "types-tqdm",
 ]
 
-[tool.uv]
-# Compiling at installation keeps the SyntaxWarnings of the packages away.
-compile-bytecode = true
-
 [tool.pyright]
 include = [
     "elytra_component",

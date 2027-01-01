@@ -417,7 +417,8 @@ def test_pit_grid_simulation_runs_and_reads_results(
     for step in range(9):
         assert f"{step}/8" in err
     assert "INFO:     point_in_time_grid: Started running CreateOctree...\n" in err
-    assert "Luigi" not in out + err
+    assert out == ""
+    assert "DEBUG:    point_in_time_grid: ===== Luigi Execution Summary" in err
 
     # The recipe itself writes this file. A step that starts no command has to run
     # there, because a new process for it costs more than the step.

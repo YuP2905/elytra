@@ -5,9 +5,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from honeybee_energy.config import folders as energy_folders
-from honeybee_radiance.config import folders as radiance_folders
-
 from elytra_component.honeybee.energy import (
     run_energy_simulation,
     write_hbjson_2_osm,
@@ -17,6 +14,9 @@ from elytra_component.honeybee.radiance import (
     read_pit_results,
     run_pit_grid,
 )
+from elytra_component.logger import logger
+from honeybee_energy.config import folders as energy_folders
+from honeybee_radiance.config import folders as radiance_folders
 
 EXAMPLE_DIR = Path(__file__).parent / "example"
 HBJSON = EXAMPLE_DIR / "model" / "baseline.hbjson"
@@ -26,6 +26,8 @@ RD_OUTPUT = Path("./outputs/usage_ex_1/radiance")
 
 
 if __name__ == "__main__":
+    logger.setLevel("INFO")  # Hides the details that the engines print.
+
     # Energy simulation with OpenStudio and EnergyPlus
     # silent=False shows the messages of the engine above the progress bar.
     # silent=True only shows the progress bar.

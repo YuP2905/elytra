@@ -50,15 +50,16 @@ def _run(
 
 
 @pytest.fixture
-def debug_level() -> Generator[None]:
-    logger.setLevel(logging.DEBUG)
-    yield
+def info_level() -> Generator[None]:
     logger.setLevel(logging.INFO)
+    yield
+    logger.setLevel(logging.DEBUG)
 
 
 def test_run_shows_a_bar_and_messages(
     tmp_path: Path,
     capfd: pytest.CaptureFixture[str],
+    info_level: None,
 ) -> None:
     assert _run(TWO_DAYS, tmp_path) is None
 
@@ -113,7 +114,6 @@ def test_failed_run_returns_the_text(
 def test_silent_run_only_shows_the_bar(
     tmp_path: Path,
     capfd: pytest.CaptureFixture[str],
-    debug_level: None,
 ) -> None:
     assert _run(TWO_DAYS, tmp_path, silent=True) is None
 
@@ -126,7 +126,6 @@ def test_silent_run_only_shows_the_bar(
 def test_debug_messages_contain_everything(
     tmp_path: Path,
     capfd: pytest.CaptureFixture[str],
-    debug_level: None,
 ) -> None:
     _run(TWO_DAYS, tmp_path)
 
@@ -175,6 +174,7 @@ def test_finished_bar_inside_another_bar(
 def test_progress_can_come_from_a_result_file(
     tmp_path: Path,
     capfd: pytest.CaptureFixture[str],
+    info_level: None,
 ) -> None:
     def follow(bar: "tqdm[NoReturn]") -> Optional[str]:
         if not (tmp_path / "result").is_file():

@@ -9,47 +9,55 @@ from types import ModuleType
 
 _PROGRAM = os.path.basename(sys.argv[0])
 
-if _PROGRAM.startswith("honeybee-radiance"):
-    # Honeybee and Ladybug always load their extensions. The Radiance commands do
-    # not use these.
-    for _name in (
-        "honeybee_display",
-        "honeybee_doe2",
-        "honeybee_energy",
-        "honeybee_openstudio",
-        "ladybug_comfort",
-        "ladybug_display",
-        "ladybug_radiance",
-    ):
-        sys.modules[_name] = ModuleType(_name)
+try:
+    # Hides the warnings of outdated code. The rules are in honeybee/_warning.py.
+    import elytra_component.honeybee
 
-    # Without this, a command searches for Radiance and finds the installed one.
-    from honeybee_radiance.config import folders as hb_radiance_folders
+    if _PROGRAM.startswith("honeybee-radiance"):
+        # Honeybee and Ladybug always load their extensions.
+        #  The Radiance commands do not use these.
+        for _name in (
+            "honeybee_display",
+            "honeybee_doe2",
+            "honeybee_energy",
+            "honeybee_openstudio",
+            "ladybug_comfort",
+            "ladybug_display",
+            "ladybug_radiance",
+        ):
+            sys.modules[_name] = ModuleType(_name)
 
-    hb_radiance_folders.radiance_path = os.environ.get("ELYTRA_RADIANCE_PATH")
+        # Without this, a command searches for Radiance and finds the installed one.
+        from honeybee_radiance.config import folders as hb_radiance_folders
 
-elif _PROGRAM == "run.py":
-    from multiprocessing import Process
+        hb_radiance_folders.radiance_path = os.environ["ELYTRA_RADIANCE_PATH"]
 
-    from luigi.worker import TaskProcess
-    import queenbee_local
+    elif _PROGRAM == "run.py":
+        from multiprocessing import Process
 
-    # A recipe takes port 8082 for a moment to see whether a luigi server uses it.
-    # Another recipe that starts in this moment would then wait for a server that
-    # does not exist, and fail.
-    queenbee_local.local_scheduler = lambda: True
+        from luigi.worker import TaskProcess
+        import queenbee_local
 
-    def _start(self: TaskProcess) -> None:
-        """Start a process only for a step that runs a command.
+        # A recipe takes port 8082 for a moment to see whether a luigi server uses it.
+        # Another recipe that starts in this moment would then wait for a server that
+        # does not exist, and fail.
+        queenbee_local.local_scheduler = lambda: True
 
-        The others wait for their parts, which the recipe itself can do.
+        def _start(self: TaskProcess) -> None:
+            """Start a process only for a step that runs a command.
 
-        Args:
-            self: Process of a step.
-        """
-        if hasattr(self.task, "command"):
-            Process.start(self)
-        else:
-            self.run()
+            The others wait for their parts, which the recipe itself can do.
 
-    TaskProcess.start = _start
+            Args:
+                self: Process of a step.
+            """
+            if hasattr(self.task, "command"):
+                Process.start(self)
+            else:
+                self.run()
+
+        TaskProcess.start = _start
+except Exception as error:
+    # Python would only print the error and go on, with the installed Radiance.
+    print(f"{__file__} failed: {error!r}", file=sys.stderr)
+    os._exit(1)

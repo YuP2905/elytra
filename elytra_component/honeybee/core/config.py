@@ -133,10 +133,6 @@ def recipe_environment() -> Dict[str, str]:
             )
             if p is not None
         ),
-        # The recipes of Ladybug Tools 1.10.0 use code that Python 3.12 deprecates.
-        "PYTHONWARNINGS": os.environ.get(
-            "PYTHONWARNINGS", "ignore::DeprecationWarning"
-        ),
         # As upstream: a program that contains its own Python can set this.
         "PYTHONHOME": "",
     }

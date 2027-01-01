@@ -92,11 +92,11 @@ def test_energy_simulation_writes_runs_and_reads_outputs(
     assert "7/7" in err
     assert "0/1 [" not in err
     assert "INFO:     EnergyPlus: Starting Simulation at 01/01/" in err
-    assert "EnergyPlus: Warming up" not in err
+    assert "DEBUG:    EnergyPlus: Warming up" in err
     # Text that Ladybug Tools and the OpenStudio SDK print would break a progress
     # bar, so it is logged.
     assert out == ""
-    assert "WARNING:  OpenStudio: Expected 70 design condition fields" in err
+    assert "DEBUG:    Ladybug Tools: Updated end_day from 31 to 30" in err
 
     assert result["sql"].is_file()
     assert result["rdd"] is not None
@@ -265,7 +265,7 @@ def test_run_with_a_measure_shows_the_simulated_days(
     assert "58/59" in err
     assert "59/59" in err
     assert "INFO:     OpenStudio: Simulation at " in err
-    assert "EnergyPlus Starting" not in err
+    assert "DEBUG:    OpenStudio: EnergyPlus Starting" in err
 
 
 def test_log_shows_a_month_of_a_slow_run_only_once(

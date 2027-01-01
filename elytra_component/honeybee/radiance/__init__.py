@@ -43,6 +43,7 @@ from .sources import (
     custom_sky,
     wea_from_epw,
 )
+from .utils import load_sun_up_hours
 
 __all__ = (
     "annual_metrics",
@@ -56,6 +57,7 @@ __all__ = (
     "da_map",
     "daylight_metrics",
     "load_res",
+    "load_sun_up_hours",
     "metrics_for_group",
     "radiance_parameter",
     "read_annual_group",

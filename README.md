@@ -222,6 +222,58 @@ Without `folder`, the results of an HBJSON model are written to the default simu
 configure_runtime(simulation_folder=r"D:\path\to\simulations")
 ```
 
+## Result Files
+
+After a successful simulation, the files in these two tables stay. The files that only the engines need are deleted, because they are often larger than the results. After a failed simulation, all files stay, so that you can look for the reason.
+
+**Energy**
+
+| File | Content |
+| --- | --- |
+| `run/eplusout.sql` | All results. The `load_...` functions read this file |
+| `run/eplustbl.htm` | Summary report for the web browser |
+| `run/epluszsz.csv` | Loads of the rooms on the design days, if the rooms are heated or cooled |
+| `run/eplusout.err` | Warnings and errors |
+| `run/eplusout.rdd`, `run/eplusout.mdd` | Names of all outputs and meters that you can request |
+| `run/eplusout.eio` | Areas, constructions, and sizes that EnergyPlus used |
+| `in.osm`, `run/in.idf` | The model for OpenStudio and for EnergyPlus |
+| `schedules` | Schedules with one value per hour, if the model has any |
+| `workflow.osw`, `out.osw`, `reports` | Steps of OpenStudio and reports of the measures, only with measures or `run_osm_simulation` |
+
+`run_idf_simulation` writes directly into the output folder, without the subfolder `run`. Files that you request yourself, for example a drawing, also stay.
+
+**Radiance**
+
+`<grid>` is the name of a sensor grid. A `.res` file and a metric have one value per sensor.
+
+| Function | File | Content |
+| --- | --- | --- |
+| `run_annual` | `results/<window group>/<state>/total/<grid>.npy` | Illuminance in lux: one row per sensor, one column per hour with daylight |
+| | `results/<window group>/<state>/direct/<grid>.npy` | The same for the direct sunlight only, not with `enhanced=False` |
+| | `results/sun-up-hours.txt` | Hour of the year of each column, `load_sun_up_hours` reads it |
+| | `metrics/da`, `cda`, `udi`, `udi_lower`, `udi_upper` | Metrics in % |
+| | `grid_summary.csv` | Mean, minimum, and maximum of the metrics of each grid |
+| `run_pit_grid` | `results/pit/<grid>.res` | Illuminance in lux, or the `metric` that you select |
+| `run_daylight_factor` | `results/<grid>.res` | Daylight factor in % |
+| | `grid_summary.csv` | Mean, minimum, and maximum of each grid |
+| `run_annual_irradiance` | `results/total/<grid>.ill`, `results/direct/<grid>.ill` | Irradiance in W/m2 for each hour with daylight, in total and from direct sunlight |
+| | `metrics/average_irradiance`, `peak_irradiance` | Irradiance in W/m2 |
+| | `metrics/cumulative_radiation` | Radiation in kWh/m2 |
+| `run_cumulative_radiation` | `results/average_irradiance` | Irradiance in W/m2 |
+| | `results/cumulative_radiation` | Radiation in kWh/m2 |
+| `run_direct_sun_hours` | `results/cumulative/<grid>.res` | Number of hours with direct sun |
+| | `results/direct_sun_hours/<grid>.ill` | 1 for each hour with direct sun, otherwise 0 |
+
+Windows that belong to no group are in `__static_apertures__/default`. The small `.json` files next to the results describe the grids, and the reading functions need them.
+
+To keep all files of a Radiance simulation, use `recipe_settings(reload_old=True)`:
+
+```python
+run_annual(hbjson_file, wea, recipe_settings(reload_old=True))
+```
+
+The next run with this setting uses these files again and only calculates what is missing. It does not notice if the model or the parameters have changed.
+
 ## Standard Data
 
 Constructions, schedules, and program types that your code uses by name, for example with `schedule_by_identifier("Always On")`, come from the official data of Ladybug Tools. If Ladybug Tools is not installed, for example on Linux, they come from the Python packages that are installed together with `elytra-component`.
@@ -296,7 +348,17 @@ logger.setLevel("WARNING")  # Only shows problems and the progress bars.
 
 ## Several Simulations
 
-[usage_ex_3.py](usage_ex_3.py) runs several Energy simulations, one after another or at the same time. Give each of them its own `folder`.
+[usage_ex_3.py](usage_ex_3.py) runs several Energy simulations, one after another or at the same time.
+
+Every simulation writes files with the same names, such as `in.idf`, so each one needs its own folder. In a loop over HBJSON models, this is already the case if you leave `folder` out, because the default folder has the file name of the model. If you use `folder`, give each model a different one. This is also necessary if models in different places have the same file name:
+
+```python
+for hbjson_file in Path("models").glob("*.hbjson"):
+    files = write_hbjson_2_osm(hbjson_file, epw_file, folder=Path("outputs") / hbjson_file.stem)
+    energy = run_energy_simulation(files, epw_file)
+```
+
+With the same `folder` for all models, each one would replace the results of the one before. The same happens to several IDF or OSM files that are in one folder, unless you use `folder`.
 
 Radiance simulations can also run at the same time, each with its own `folder`. Each of them already uses all processor cores, so this saves time only for small models.
 

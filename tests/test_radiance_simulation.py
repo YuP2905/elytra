@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from contextlib import nullcontext
 import json
 import logging
 import math
 from pathlib import Path
+import shutil
 import socket
 import tempfile
 from typing import (
@@ -17,10 +19,12 @@ from typing import (
     cast,
 )
 
+from honeybee.config import folders as hb_folders
 from honeybee.model import Model
 from honeybee_radiance.properties.model import ModelRadianceProperties
 from honeybee_radiance.sensorgrid import SensorGrid
 from lbt_recipes.recipe import Recipe
+from lbt_recipes.settings import RecipeSettings
 import numpy as np
 import pytest
 from tqdm import tqdm
@@ -43,6 +47,9 @@ from elytra_component.honeybee.radiance import (
 )
 from elytra_component.honeybee.radiance.simulation import run as radiance_run
 from elytra_component.honeybee.radiance.typing import PitResult
+
+# What stays of a run: the results, the metrics of them, and an overview.
+RESULT_NAMES = {"results", "metrics", "grid_summary.csv"}
 
 
 def _declared_outputs(
@@ -172,6 +179,128 @@ def test_results_are_the_output_folders_of_the_recipe(
     assert result == {name: simulation_folder / folders[name] for name in result}
 
 
+@pytest.mark.parametrize(
+    "recipe_name",
+    [
+        "annual-daylight",
+        "annual-daylight-enhanced",
+        "annual-irradiance",
+        "cumulative-radiation",
+        "daylight-factor",
+        "direct-sun-hours",
+        "point-in-time-grid",
+    ],
+)
+def test_everything_that_a_recipe_declares_stays(recipe_name: str) -> None:
+    paths = _declared_outputs(recipe_name).values()
+
+    assert {path.split("/")[0] for path in paths} <= RESULT_NAMES
+
+
+@pytest.mark.parametrize(
+    ("settings", "failure", "is_cleaned"),
+    [
+        (recipe_settings(), None, True),
+        (recipe_settings(), "A step failed.", False),
+        (recipe_settings(reload_old=True), None, False),
+        (recipe_settings(debug_folder=Path("steps")), None, True),
+    ],
+)
+def test_files_of_the_steps_stay_only_if_somebody_needs_them(
+    settings: RecipeSettings,
+    failure: Optional[str],
+    is_cleaned: bool,
+    tmp_path: Path,
+    example_hbjson: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A file of the user with the same name as the model.
+    own_file = tmp_path / example_hbjson.name
+    own_file.write_text("My own file")
+
+    def fake_run_engine(
+        _name: str,
+        command: List[str],
+        folder: Path,
+        *_arguments: object,
+        **_options: object,
+    ) -> Optional[str]:
+        if "--debug" in command:
+            # The recipe runs in another folder, so the path has to be complete.
+            debug_folder = Path(command[command.index("--debug") + 1])
+            assert debug_folder == Path.cwd() / "steps"
+        for name in ("results/pit/test_grid.res", "initial_results/a/b.res", "x.done"):
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (folder / name).touch()
+        return failure
+
+    monkeypatch.setattr(radiance_run, "run_engine", fake_run_engine)
+    with (
+        nullcontext()
+        if failure is None
+        else pytest.raises(RuntimeError, match=failure)
+    ):
+        run_pit_grid(
+            example_hbjson,
+            certain_illuminance(),
+            settings,
+            folder=tmp_path,
+            radiance_check=False,
+        )
+
+    names = {path.name for path in (tmp_path / "point_in_time_grid").iterdir()}
+    all_names = {
+        "results",
+        "initial_results",
+        "x.done",
+        "point_in_time_grid_inputs.json",
+        example_hbjson.name,
+    }
+    assert names == ({"results"} if is_cleaned else all_names)
+    assert own_file.read_text() == "My own file"
+    assert len(list(tmp_path.iterdir())) == 2
+
+
+def test_models_in_a_loop_keep_their_own_results(
+    tmp_path: Path,
+    example_hbjson: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fake_run_engine(
+        _name: str,
+        _command: List[str],
+        folder: Path,
+        *_arguments: object,
+        **_options: object,
+    ) -> None:
+        # The result tells which model was simulated.
+        result_folder = folder / "results" / "pit"
+        result_folder.mkdir(parents=True)
+        for model_file in folder.glob("*.hbjson"):
+            (result_folder / "test_grid.res").write_text(model_file.stem)
+
+    simulation_folder = tmp_path / "simulation"
+    monkeypatch.setattr(
+        hb_folders, "_default_simulation_folder", str(simulation_folder)
+    )
+    monkeypatch.setattr(radiance_run, "run_engine", fake_run_engine)
+    names = ("first", "second")
+    results = [
+        run_pit_grid(
+            shutil.copy(example_hbjson, tmp_path / f"{name}.hbjson"),
+            certain_illuminance(),
+            radiance_check=False,
+        )["result_files"]["test_grid"]
+        for name in names
+    ]
+
+    assert results == [
+        simulation_folder / name / "point_in_time_grid/results/pit/test_grid.res"
+        for name in names
+    ]
+    assert tuple(result.read_text() for result in results) == names
+
+
 def test_recipe_keeps_its_weather_and_schedule_in_its_own_folder(
     tmp_path: Path,
     example_hbjson: Path,
@@ -252,7 +381,9 @@ def test_other_recipes_run_and_return_their_results(
         arguments["radiance_parameters"] = "-ab 1 -ad 64 -lw 0.001"
     result = dict(run(example_hbjson, folder=tmp_path, **arguments))
 
-    del result["project_folder"], result["simulation_folder"]
+    del result["project_folder"]
+    simulation_folder = result.pop("simulation_folder")
+    assert {path.name for path in simulation_folder.iterdir()} <= RESULT_NAMES
     for folder in result.values():
         hourly_values = folder / "test_grid.ill"
         if hourly_values.is_file():
@@ -369,6 +500,9 @@ def test_annual_daylight_simulation_reads_raw_and_metrics(
     group_id = "__static_apertures__/default"
     assert group_id in raw_results
     assert group_id in custom_metrics
+
+    simulation_folder = result["simulation_folder"]
+    assert {path.name for path in simulation_folder.iterdir()} == RESULT_NAMES
 
     total_values = raw_results[group_id]["total"]["test_grid"]
     assert total_values.shape[0] == 1

@@ -3,6 +3,7 @@ from typing import (
     Callable,
     Dict,
     Generator,
+    Iterable,
     List,
     NoReturn,
     Optional,
@@ -10,9 +11,10 @@ from typing import (
     Tuple,
 )
 
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import timedelta
 from pathlib import Path
+from shutil import rmtree
 from tempfile import TemporaryDirectory
 from time import perf_counter
 from tqdm import tqdm
@@ -204,3 +206,25 @@ def run_engine(
 
         logger.error("%s failed (%s): %s", name, time, folder)
         return output_file.read_text(encoding="utf-8", errors="replace").strip()
+
+
+def delete_paths(
+    paths: Iterable[Path],
+) -> None:
+    """Delete files and folders of a finished engine that nobody needs.
+
+    One that another program still uses stays, because a finished simulation must not
+    fail for it.
+
+    Args:
+        paths: Files and folders. They do not have to exist.
+
+    Returns:
+        None.
+    """
+    for path in paths:
+        if path.is_dir():
+            rmtree(path, ignore_errors=True)
+        else:
+            with suppress(OSError):
+                path.unlink()

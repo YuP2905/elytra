@@ -46,7 +46,7 @@ from pollination_handlers.inputs.helper import write_sch_values_to_csv
 from tqdm import tqdm
 
 from ...core.config import recipe_environment
-from ...core.engine import run_engine
+from ...core.engine import delete_paths, run_engine
 from ..config import (
     DEFAULT_ANNUAL_DAYLIGHT_RADIANCE_PARAMETERS,
     DEFAULT_ANNUAL_DAYLIGHT_THRESHOLDS,
@@ -61,6 +61,9 @@ from ..schedule import schedule_array
 # recipes with other package versions than this environment.
 _QUEENBEE_PATH = which(os.path.join(get_path("scripts"), "queenbee"))
 
+# All outputs that the recipes declare. The rest of a simulation folder belongs to
+# the single steps, and is often larger than the results.
+_RESULT_NAMES = ("results", "metrics", "grid_summary.csv")
 
 _STEP = re.compile(r"(Started|\.\.\.finished) running (\w+)")
 
@@ -174,7 +177,9 @@ def _run_recipe(
 ) -> Path:
     """Run one lbt-recipes recipe and return its project folder.
 
-    This does the same as ``Recipe.run``, which cannot show a progress bar.
+    This does the same as ``Recipe.run``, which cannot show a progress bar. Of a
+    successful run, only the results stay, unless ``reload_old`` is set. After a
+    failure, all files stay.
 
     Args:
         recipe: Recipe with all required input values assigned.
@@ -251,6 +256,14 @@ def _run_recipe(
     if failure is not None:
         raise RuntimeError(
             f"Radiance recipe '{name}' failed in '{simulation_folder}':\n{failure}"
+        )
+    if not settings.reload_old:
+        delete_paths(
+            [
+                path
+                for path in simulation_folder.iterdir()
+                if path.name not in _RESULT_NAMES
+            ]
         )
     return project_folder
 
@@ -413,8 +426,9 @@ def run_annual(
         radiance_parameters: Radiance command parameters.
         enhanced: Use the enhanced annual daylight recipe. The other one does not
             return the direct sunlight, which ASE needs.
-        folder: Output folder. The results are in its subfolder with the name of
-            the recipe. Defaults to ``<simulation folder>/<HBJSON name>``.
+        folder: Output folder, a different one for each model. The results are in
+            its subfolder with the name of the recipe. Defaults to
+            ``<simulation folder>/<HBJSON name>``.
         radiance_check: Run Radiance dependency checks.
         silent: Hide the log messages. The progress bar stays.
         leave: Whether the finished progress bar stays. ``None`` removes it only if
@@ -517,8 +531,9 @@ def run_pit_grid(
         metric: Point-in-time metric.
         grid_filter: Sensor grid filter.
         radiance_parameters: Radiance command parameters.
-        folder: Output folder. The results are in its subfolder with the name of
-            the recipe. Defaults to ``<simulation folder>/<HBJSON name>``.
+        folder: Output folder, a different one for each model. The results are in
+            its subfolder with the name of the recipe. Defaults to
+            ``<simulation folder>/<HBJSON name>``.
         radiance_check: Run Radiance dependency checks.
         silent: Hide the log messages. The progress bar stays.
         leave: Whether the finished progress bar stays. ``None`` removes it only if
@@ -611,8 +626,9 @@ def run_daylight_factor(
         settings: lbt-recipes run settings.
         grid_filter: Sensor grid identifier or pattern.
         radiance_parameters: Radiance command parameters.
-        folder: Output folder. The results are in its subfolder with the name of
-            the recipe. Defaults to ``<simulation folder>/<HBJSON name>``.
+        folder: Output folder, a different one for each model. The results are in
+            its subfolder with the name of the recipe. Defaults to
+            ``<simulation folder>/<HBJSON name>``.
         radiance_check: Run Radiance dependency checks.
         silent: Hide the log messages. The progress bar stays.
         leave: Whether the finished progress bar stays. ``None`` removes it only if
@@ -687,8 +703,9 @@ def run_annual_irradiance(
         north: North angle in degrees.
         grid_filter: Sensor grid identifier or pattern.
         radiance_parameters: Radiance command parameters.
-        folder: Output folder. The results are in its subfolder with the name of
-            the recipe. Defaults to ``<simulation folder>/<HBJSON name>``.
+        folder: Output folder, a different one for each model. The results are in
+            its subfolder with the name of the recipe. Defaults to
+            ``<simulation folder>/<HBJSON name>``.
         radiance_check: Run Radiance dependency checks.
         silent: Hide the log messages. The progress bar stays.
         leave: Whether the finished progress bar stays. ``None`` removes it only if
@@ -788,8 +805,9 @@ def run_cumulative_radiation(
         north: North angle in degrees.
         grid_filter: Sensor grid identifier or pattern.
         radiance_parameters: Radiance command parameters.
-        folder: Output folder. The results are in its subfolder with the name of
-            the recipe. Defaults to ``<simulation folder>/<HBJSON name>``.
+        folder: Output folder, a different one for each model. The results are in
+            its subfolder with the name of the recipe. Defaults to
+            ``<simulation folder>/<HBJSON name>``.
         radiance_check: Run Radiance dependency checks.
         silent: Hide the log messages. The progress bar stays.
         leave: Whether the finished progress bar stays. ``None`` removes it only if
@@ -881,8 +899,9 @@ def run_direct_sun_hours(
         timestep: Timestep of the input WEA.
         north: North angle in degrees.
         grid_filter: Sensor grid identifier or pattern.
-        folder: Output folder. The results are in its subfolder with the name of
-            the recipe. Defaults to ``<simulation folder>/<HBJSON name>``.
+        folder: Output folder, a different one for each model. The results are in
+            its subfolder with the name of the recipe. Defaults to
+            ``<simulation folder>/<HBJSON name>``.
         radiance_check: Run Radiance dependency checks.
         silent: Hide the log messages. The progress bar stays.
         leave: Whether the finished progress bar stays. ``None`` removes it only if

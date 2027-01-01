@@ -34,7 +34,7 @@ from honeybee_energy.simulation.parameter import SimulationParameter
 from ladybug.epw import EPW
 from ladybug.stat import STAT
 from pathlib import Path
-from contextlib import contextmanager, redirect_stdout
+from contextlib import contextmanager, redirect_stdout, suppress
 from datetime import datetime, timedelta
 from io import StringIO
 from tempfile import TemporaryDirectory
@@ -45,7 +45,7 @@ from tqdm import tqdm
 from honeybee.config import folders as hb_folders
 from honeybee_energy.config import folders as energy_folders
 from ....logger import logger
-from ...core.engine import run_engine
+from ...core.engine import delete_paths, run_engine
 
 import re
 import json
@@ -78,6 +78,29 @@ _RESULT_DATE = re.compile(rb"\n2, *(\d+), *(\d+), *(\d+),")
 # Separates the model in an IDF file from the strings that a user adds. The next
 # run replaces everything below it, so that the strings do not pile up.
 _ADDED_TEXT_HEADING = b"\n! Added by elytra-component, the next run replaces it.\n"
+
+# EnergyPlus writes these files in every run, but nobody needs them: the values in the
+# .eso and .mtr files are also in the SQL file, and the others are notes for developers.
+_ENERGYPLUS_FILES = (
+    "eplusout.audit",
+    "eplusout.bnd",
+    "eplusout.end",
+    "eplusout.eso",
+    "eplusout.mtd",
+    "eplusout.mtr",
+    "eplusout.shd",
+    "sqlite.err",
+)
+# OpenStudio writes these files for a server that runs many models.
+_OPENSTUDIO_FILES = (
+    "data_point.zip",
+    "data_point_out.json",
+    "finished.job",
+    "measure_attributes.json",
+    "run.log",
+    "started.job",
+    "stdout-energyplus",
+)
 
 
 def _simulated_days(
@@ -239,6 +262,26 @@ def _write_idf(
     target.write_bytes(model + _ADDED_TEXT_HEADING + text.encode() if text else model)
 
 
+def _result_files(
+    folder: Path,
+) -> Tuple[
+    Optional[str], Optional[str], Optional[str], Optional[str], Optional[str]
+]:
+    """Find the results of EnergyPlus and delete the files that nobody needs.
+
+    Args:
+        folder: Folder in which EnergyPlus has finished.
+
+    Returns:
+        SQL, ZSZ, RDD, HTML, and ERR result files.
+    """
+    files = output_energyplus_files(str(folder))
+    # Without the SQL file, the values are only in the files to delete.
+    if files[0] is not None:
+        delete_paths(folder / name for name in _ENERGYPLUS_FILES)
+    return files
+
+
 def _run_idf(
     idf_path: Path,
     epw_path: Path,
@@ -290,7 +333,7 @@ def _run_idf(
         _check_sim_err(folder / "eplusout.err")
         raise RuntimeError(f"EnergyPlus failed in '{folder}':\n{failure}")
 
-    return output_energyplus_files(str(folder))
+    return _result_files(folder)
 
 
 def _run_osw(
@@ -355,6 +398,11 @@ def _run_osw(
     if failure is not None:
         _check_sim_err(run_folder / "eplusout.err")
         raise RuntimeError(f"OpenStudio failed in '{osw_path.parent}':\n{failure}")
+    delete_paths(run_folder / name for name in _OPENSTUDIO_FILES)
+    for name in ("generated_files", "reports"):
+        # Only measures write into them. Otherwise, they are empty.
+        with suppress(OSError):
+            (osw_path.parent / name).rmdir()
 
     osm = str(osm_file) if osm_file.is_file() else None
     if not original_idf_file.is_file():
@@ -468,8 +516,9 @@ def write_hbjson_2_osm(
     Args:
         hbjson_file: Honeybee model file.
         epw_file: EPW weather file.
-        folder: Optional output folder. The files of a previous run are deleted
-            first. Defaults to ``<simulation folder>/<HBJSON name>/openstudio``.
+        folder: Optional output folder, a different one for each model. The files of
+            a previous run are deleted first. Defaults to
+            ``<simulation folder>/<HBJSON name>/openstudio``.
         sim_par: Optional Honeybee Energy simulation parameter object.
         measures: Optional OpenStudio measures.
         add_str: Optional IDF strings injected during translation.
@@ -577,9 +626,6 @@ def write_hbjson_2_osm(
     else:
         sim_par_json = None
 
-    schedule_dir = output_dir / "schedules"
-    schedule_dir.mkdir()
-
     osm_file, osw_file, idf_file = cast(
         Tuple[str, str, str],
         to_openstudio_sim_folder(
@@ -587,7 +633,8 @@ def write_hbjson_2_osm(
             directory = str(output_dir),
             epw_file = str(epw_path),
             sim_par = sim_par,
-            schedule_directory = str(schedule_dir),
+            # It is only created if the model has schedules that need a file.
+            schedule_directory = str(output_dir / "schedules"),
             enforce_rooms = True,
             additional_measures = measures,
             strings_to_inject = _added_text(add_str),
@@ -659,9 +706,7 @@ def run_energy_simulation(
         osm_path = Path(osm_file) if osm_file is not None else osm_path
         idf_path = Path(idf_file)
 
-        sql, zsz, rdd, html, err = output_energyplus_files(
-            str(idf_path.parent),
-        )
+        sql, zsz, rdd, html, err = _result_files(idf_path.parent)
 
     else:
         if idf_path is None or not idf_path.is_file():
@@ -720,7 +765,8 @@ def run_idf_simulation(
         silent: Whether to hide the log messages. The progress bar stays.
         leave: Whether the finished progress bar stays. ``None`` removes it only if
             it is inside another progress bar.
-        folder: Optional output folder. Defaults to the folder of the IDF file.
+        folder: Optional output folder. Defaults to the folder of the IDF file. Two
+            IDF files in one folder would replace each other's results.
 
     Returns:
         Generated SQL, ZSZ, RDD, and HTML result paths.
@@ -841,7 +887,8 @@ def run_osm_simulation(
         silent: Whether to hide the log messages. The progress bar stays.
         leave: Whether the finished progress bar stays. ``None`` removes it only if
             it is inside another progress bar.
-        folder: Optional output folder. Defaults to the folder of the OSM file.
+        folder: Optional output folder. Defaults to the folder of the OSM file. Two
+            OSM files in one folder would replace each other's results.
 
     Returns:
         Generated IDF, SQL, ZSZ, RDD, and HTML result paths.

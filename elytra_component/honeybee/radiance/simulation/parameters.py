@@ -36,8 +36,10 @@ def recipe_settings(
     Args:
         folder: Recipe project folder.
         workers: Number of worker processes.
-        reload_old: Reuse a previous recipe run when possible.
-        debug_folder: Optional debug folder.
+        reload_old: Reuse a previous recipe run when possible. Without it, only the
+            results of a run stay, so the previous run also needs this setting.
+        debug_folder: Optional folder in which the steps run. If a step fails, its
+            files stay there.
 
     Returns:
         Recipe settings used by lbt-recipes.

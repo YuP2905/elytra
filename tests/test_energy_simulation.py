@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+from contextlib import nullcontext
 import json
 import logging
 from pathlib import Path
+import shutil
 from typing import (
     Callable,
+    Dict,
     List,
     NoReturn,
     Optional,
@@ -18,6 +21,7 @@ from ladybug.analysisperiod import AnalysisPeriod
 from ladybug.datacollection import HourlyContinuousCollection
 from tqdm import tqdm
 
+from honeybee.config import folders as hb_folders
 from honeybee.model import Model
 from honeybee.room import Room
 from honeybee_energy.config import folders as energy_folders
@@ -97,6 +101,17 @@ def test_energy_simulation_writes_runs_and_reads_outputs(
     assert result["sql"].is_file()
     assert result["rdd"] is not None
     assert result["rdd"].is_file()
+    # Nothing else stays. This model has no schedules that need a file.
+    assert {path.name for path in (tmp_path / "energy").iterdir()} == {"in.osm", "run"}
+    assert {path.name for path in (tmp_path / "energy" / "run").iterdir()} == {
+        "in.idf",
+        "eplusout.eio",
+        "eplusout.err",
+        "eplusout.mdd",
+        "eplusout.rdd",
+        "eplusout.sql",
+        "eplustbl.htm",
+    }
 
     eui = load_eui(result["sql"])
     output_names = load_result_dictionary(result["rdd"])
@@ -201,6 +216,11 @@ def test_idf_osm_and_osw_files_can_run_on_their_own(
 
     assert idf_result["sql"] == tmp_path / "idf" / "eplusout.sql"
     assert osm_result["sql"] == tmp_path / "osm" / "run" / "eplusout.sql"
+    assert {path.name for path in (tmp_path / "osm").iterdir()} == {
+        "workflow.osw",
+        "out.osw",
+        "run",
+    }
     # The files of the model stay as they were.
     assert model_files == {
         file: file.read_bytes()
@@ -237,6 +257,8 @@ def test_run_with_a_measure_shows_the_simulated_days(
     result = run_energy_simulation(files, example_epw)
 
     assert result["sql"] == tmp_path / "run" / "eplusout.sql"
+    assert (tmp_path / "reports" / "view_data_report.html").is_file()
+    assert not (tmp_path / "run" / "data_point.zip").exists()
     # OpenStudio keeps the text of EnergyPlus until the end, so the days come from
     # the result file.
     err = capfd.readouterr().err
@@ -349,6 +371,81 @@ def test_added_text_belongs_only_to_its_own_run(
         assert second == first.replace("! One", "! Two")
         assert third == model
     assert idf_file.read_text(encoding="latin-1") == model
+
+
+@pytest.mark.parametrize("has_sql", [True, False])
+def test_only_files_that_nobody_needs_are_deleted(
+    has_sql: bool,
+    tmp_path: Path,
+    example_epw: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    idf_file = tmp_path / "my_model.idf"
+    idf_file.write_text("Version, 25.1;")
+    (tmp_path / "my_notes.txt").touch()
+
+    def fake_run_engine(
+        _name: str,
+        _command: Sequence[str],
+        folder: Path,
+        *_arguments: object,
+        **_options: object,
+    ) -> None:
+        # EnergyPlus only writes the drawing if the model asks for it.
+        for name in ("eplusout.audit", "eplusout.eso", "eplusout.dxf"):
+            (folder / name).touch()
+        if has_sql:
+            (folder / "eplusout.sql").touch()
+
+    monkeypatch.setattr(energy_folders, "_energyplus_path", str(tmp_path))
+    monkeypatch.setattr(energy_run, "run_engine", fake_run_engine)
+    with nullcontext() if has_sql else pytest.raises(RuntimeError, match="an SQL file"):
+        run_idf_simulation(idf_file, example_epw)
+
+    # Without the SQL file, the .eso file is the only one with the values.
+    assert {file.name for file in tmp_path.iterdir()} == {
+        "my_model.idf",
+        "my_notes.txt",
+        "in.idf",
+        "eplusout.dxf",
+        *(("eplusout.sql",) if has_sql else ("eplusout.audit", "eplusout.eso")),
+    }
+
+
+def test_models_in_a_loop_keep_their_own_results(
+    tmp_path: Path,
+    example_hbjson: Path,
+    example_epw: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fake_run_engine(
+        _name: str,
+        _command: Sequence[str],
+        folder: Path,
+        *_arguments: object,
+        **_options: object,
+    ) -> None:
+        # The result tells which model was simulated.
+        shutil.copy(folder / "in.idf", folder / "eplusout.sql")
+
+    simulation_folder = tmp_path / "simulation"
+    monkeypatch.setattr(
+        hb_folders, "_default_simulation_folder", str(simulation_folder)
+    )
+    monkeypatch.setattr(energy_folders, "_energyplus_path", str(tmp_path))
+    monkeypatch.setattr(energy_run, "run_engine", fake_run_engine)
+    results: Dict[str, Path] = {}
+    for name in ("first", "second"):
+        model = cast(Model, Model.from_hbjson(str(example_hbjson)))
+        model.display_name = f"The {name} model"
+        model_file = tmp_path / f"{name}.hbjson"
+        model_file.write_text(json.dumps(model.to_dict()))
+        files = write_hbjson_2_osm(model_file, example_epw, sim_par=WEEK)
+        results[name] = run_energy_simulation(files, example_epw)["sql"]
+
+    for name, result in results.items():
+        assert result == simulation_folder / name / "openstudio/run/eplusout.sql"
+        assert f"The {name} model" in result.read_text()
 
 
 def test_sizing_accepts_the_file_of_weather_to_ddy(

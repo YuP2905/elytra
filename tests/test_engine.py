@@ -18,7 +18,7 @@ from typing import (
 import pytest
 from tqdm import tqdm
 
-from elytra_component.honeybee.core.engine import run_engine
+from elytra_component.honeybee.core.engine import delete_paths, run_engine
 from elytra_component.logger import logger
 
 TWO_DAYS = "print('day'); print('detail'); print('day')"
@@ -249,6 +249,19 @@ def test_interrupted_run_stops_all_programs(tmp_path: Path) -> None:
 
     sleep(1.5)
     assert not (tmp_path / "survived").exists()
+
+
+def test_file_in_use_does_not_stop_the_clean_up(tmp_path: Path) -> None:
+    folder = tmp_path / "steps"
+    folder.mkdir()
+    files = [folder / "open.txt", tmp_path / "open.txt", tmp_path / "closed.txt"]
+    for file in files:
+        file.touch()
+
+    with files[0].open(), files[1].open():
+        delete_paths([folder, tmp_path / "missing.txt", *files[1:]])
+
+    assert not files[2].exists()
 
 
 def test_engines_can_run_in_several_threads(

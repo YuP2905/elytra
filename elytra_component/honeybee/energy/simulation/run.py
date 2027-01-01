@@ -62,22 +62,12 @@ import openstudio
 # It is an RLock, so that a function that holds it can call another one.
 _UPSTREAM_LOCK = RLock()
 
-# Finds the run period: name, begin month, begin day, begin year, end month, end day,
-# end year. Comments can follow the commas.
-_RUN_PERIOD = re.compile(
-    r"\s*[,;](?:\s*!.*)*\s*".join(
-        (
-            r"^[ \t]*RunPeriod", r"[^,]*", r"(\d+)", r"(\d+)", r"(\d*)",
-            r"(\d+)", r"(\d+)", r"(\d*)",
-        )
-    ),
-    re.IGNORECASE | re.MULTILINE,
+# EnergyPlus prints the date at the beginning of a period and then every 30 days. Only the
+# date of a run period has a year.
+_SIMULATED_DATE = re.compile(
+    r"(Starting|Continuing) Simulation at (\d\d)/(\d\d)(?:/(\d{4}))? for"
 )
-
-
-# EnergyPlus prints the date at the beginning and then every 30 days.
-_SIMULATED_DATE = re.compile(r"Simulation at (\d\d/\d\d/\d{4}) for")
-# The result file contains it for every hour: 2, day of the simulation, month, day.
+# The result file contains it for every hour: 2, day of the period, month, day.
 _RESULT_DATE = re.compile(rb"\n2, *(\d+), *(\d+), *(\d+),")
 
 # Separates the model in an IDF file from the strings that a user adds. The next
@@ -108,30 +98,80 @@ _OPENSTUDIO_FILES = (
 )
 
 
-def _simulated_days(
+def _simulated_periods(
     idf_file: Path,
-    first_date: Optional[datetime] = None,
-) -> int:
-    """Count the days of the run period in an IDF file.
+) -> List[List[str]]:
+    """Find the periods that EnergyPlus simulates.
+
+    These are design days, days of the weather file, and run periods. There is none if
+    EnergyPlus only sizes the HVAC systems.
 
     Args:
         idf_file: IDF file.
+
+    Returns:
+        Begin month, begin day, begin year, end month, end day, and end year of each
+        period, in the order of the simulation. A year can be empty.
+    """
+    objects: Dict[str, List[List[str]]] = {
+        "simulationcontrol": [],
+        "sizingperiod:designday": [],
+        "sizingperiod:weatherfiledays": [],
+        "sizingperiod:weatherfileconditiontype": [],
+        "runperiod": [],
+    }
+    text = re.sub(r"!.*", "", idf_file.read_text(encoding="utf-8", errors="replace"))
+    for idf_object in text.split(";"):
+        name, _, fields = idf_object.partition(",")
+        name = name.strip().lower()
+        if name in objects:
+            # The last fields of an object can be missing.
+            values = [field.strip() for field in fields.split(",")]
+            objects[name].append(values + [""] * 7)
+
+    # EnergyPlus simulates both kinds of periods unless one of these fields says no.
+    control = (objects["simulationcontrol"] or [[""] * 7])[0]
+    periods: List[List[str]] = []
+    if control[3].lower() != "no":
+        periods += [
+            [month, day, "", month, day, ""]
+            for _, month, day, *_ in objects["sizingperiod:designday"]
+        ]
+        periods += [
+            [begin_month, begin_day, "", end_month, end_day, ""]
+            for _, begin_month, begin_day, end_month, end_day, *_ in objects[
+                "sizingperiod:weatherfiledays"
+            ]
+        ]
+        # This is one week, and the weather file contains its dates.
+        periods += [
+            ["1", "1", "", "1", "7", ""]
+            for _ in objects["sizingperiod:weatherfileconditiontype"]
+        ]
+    if control[4].lower() != "no":
+        periods += [fields[1:7] for fields in objects["runperiod"]]
+    return periods
+
+
+def _day_count(
+    period: Sequence[str],
+    first_date: Optional[datetime] = None,
+) -> int:
+    """Count the days of a simulated period.
+
+    Args:
+        period: Dates from ``_simulated_periods``.
         first_date: First simulated day, if EnergyPlus has already printed it.
-            Otherwise, it comes from the file, which can be without a year.
+            Otherwise, it comes from the IDF file, which can be without a year.
 
     Returns:
         Number of days, or 1 if one of the dates does not exist.
     """
-    run_period = _RUN_PERIOD.search(
-        idf_file.read_text(encoding="utf-8", errors="replace")
-    )
-    begin_month, begin_day, begin_year, end_month, end_day, end_year = (
-        (int(number or 0) for number in run_period.groups(""))
-        if run_period is not None
-        else (1, 1, 0, 12, 31, 0)
-    )
     days = 1
     try:
+        begin_month, begin_day, begin_year, end_month, end_day, end_year = (
+            int(float(number or 0)) for number in period
+        )
         # Like EnergyPlus, use a year of 365 days if the file has none.
         date = first_date or datetime(begin_year or 2017, begin_month, begin_day)
         # Without a year, EnergyPlus stops at the first such day. For 29 February,
@@ -145,28 +185,30 @@ def _simulated_days(
 
 
 def _energyplus_progress(
-    idf_file: Path,
+    periods: List[List[str]],
 ) -> Callable[["tqdm[NoReturn]", str], Tuple[int, str]]:
     """Create the function that follows the simulated days of EnergyPlus.
 
     Args:
-        idf_file: IDF file that EnergyPlus simulates.
+        periods: Dates from ``_simulated_periods``.
 
     Returns:
         Function that updates a progress bar for a line that EnergyPlus prints. It
         returns the level and the text of the message for the log.
     """
+    days = [_day_count(period) for period in periods]
+    index = -1
     first_date: Optional[datetime] = None
 
     def read_line(bar: "tqdm[NoReturn]", line: str) -> Tuple[int, str]:
-        nonlocal first_date
+        nonlocal index, first_date
 
         level = message_level(ENERGYPLUS_RULES, line)
         # Several of these lines follow every date, which stays in the bar.
         if line.startswith("Updating"):
             return level, line
 
-        simulated_date = _SIMULATED_DATE.search(line)
+        simulated_date = _SIMULATED_DATE.match(line)
         if simulated_date is None:
             bar.set_postfix_str(
                 shorten(line, 30, placeholder="..."),
@@ -174,12 +216,19 @@ def _energyplus_progress(
             )
             return level, line
 
-        date = datetime.strptime(simulated_date[1], "%m/%d/%Y")
-        if first_date is None:
+        step, month, day, year = simulated_date.groups()
+        # Without a year, use one that has every date.
+        date = datetime(int(year or 2016), int(month), int(day))
+        if first_date is None or step == "Starting":
+            index += 1
             first_date = date
-            bar.total = _simulated_days(idf_file, date)
+            if year is not None and index < len(periods):
+                # Only now it is known whether the run period has a 29 February.
+                days[index] = _day_count(periods[index], date)
+                bar.total = sum(days)
 
-        bar.n = max(bar.n, min((date - first_date).days, (bar.total or 1) - 1))
+        done = sum(days[:index]) + (date - first_date).days
+        bar.n = max(bar.n, min(done, (bar.total or 1) - 1))
         bar.set_postfix_str(f"{date:%m/%d}", refresh=False)
         return level, line
 
@@ -202,29 +251,53 @@ def _result_progress(
         30 simulated days.
     """
     result_file = run_folder / "eplusout.eso"
-    # The one of a previous run would fill the bar at once.
-    result_file.unlink(missing_ok=True)
-    last_count = 0
+    # OpenStudio creates this file when in.idf is complete and EnergyPlus starts.
+    text_file = run_folder / "stdout-energyplus"
+    # Those of a previous run would fill the bar at once.
+    for file in (result_file, text_file):
+        file.unlink(missing_ok=True)
+
+    days: Optional[List[int]] = None
+    position = 0
+    index = -2
+    last_done = 0
 
     def follow(bar: "tqdm[NoReturn]") -> Optional[str]:
-        nonlocal last_count
+        nonlocal days, position, index, last_done
 
+        if days is None:
+            if not text_file.is_file() and not result_file.is_file():
+                return None
+            days = [
+                _day_count(period)
+                for period in _simulated_periods(run_folder / "in.idf")
+            ]
+            bar.total = sum(days) or 1
         if not result_file.is_file():
             return None
+
         with result_file.open("rb") as file:
-            # The file can become very large, but the last date is close to its end.
-            file.seek(max(result_file.stat().st_size - 1_000_000, 0))
+            file.seek(position)
             text = file.read()
+        # The last line can be incomplete, so the next call reads it again.
+        text = text[:max(text.rfind(b"\n"), 0)]
+        position += len(text)
+
+        # Every period begins with such a line, and the list of the columns at the top
+        # of the file also has one.
+        begin = text.rfind(b"\n1,")
+        if begin >= 0:
+            index += text.count(b"\n1,")
+            text = text[begin:]
         date = _RESULT_DATE.match(text, max(text.rfind(b"\n2,"), 0))
         if date is None:
             return None
 
         count, month, day = map(int, date.groups())
-        if last_count == 0:
-            bar.total = _simulated_days(run_folder / "in.idf")
-        is_next_month = count // 30 > last_count // 30
-        last_count = count
-        bar.n = max(bar.n, min(count, bar.total or 1) - 1)
+        done = sum(days[:max(index, 0)]) + count
+        is_next_month = done // 30 > last_done // 30
+        last_done = done
+        bar.n = max(bar.n, min(done, bar.total or 1) - 1)
         bar.set_postfix_str(f"{month:02}/{day:02}", refresh=False)
         return f"Simulation at {month:02}/{day:02}" if is_next_month else None
 
@@ -308,6 +381,8 @@ def _run_idf(
         prepare_idf_for_simulation(str(idf_path.absolute()), str(epw_path))
     )
 
+    periods = _simulated_periods(folder / "in.idf")
+
     # EnergyPlus also reads the .stat file next to the weather file and fails if
     # it comes from another source. Next to a copy, there is none.
     with TemporaryDirectory(
@@ -325,9 +400,9 @@ def _run_idf(
                 "-x",
             ],
             folder,
-            "day",
-            _energyplus_progress(folder / "in.idf"),
-            total=_simulated_days(folder / "in.idf"),
+            "day" if len(periods) > 0 else None,
+            _energyplus_progress(periods),
+            total=sum(map(_day_count, periods)) or 1,
             silent=silent,
             leave=leave,
         )
@@ -391,7 +466,7 @@ def _run_osw(
         osw_path.parent,
         None if measures_only else "day",
         lambda _bar, line: (message_level(OPENSTUDIO_RULES, line), line),
-        # The run period is unknown until OpenStudio has written the IDF file.
+        # The simulated days are unknown until OpenStudio has written the IDF file.
         total=1 if measures_only else 365,
         follow=None if measures_only else _result_progress(run_folder),
         silent=silent,

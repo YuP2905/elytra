@@ -92,10 +92,7 @@ def schedule_array(
         raise ValueError(
             f"Schedule must contain 8760 numeric values. Got {values.shape[0]}."
         )
-    return cast(
-        "NDArray[np.float32]",
-        values,
-    )
+    return values
 
 
 def sun_up_mask(
@@ -120,10 +117,7 @@ def sun_up_mask(
         raise ValueError(
             f"Schedule must contain 8760 values. Got {schedule_values.shape[0]}."
         )
-    return cast(
-        "NDArray[np.bool_]",
-        schedule_values[sun_up_hours] >= _OCCUPIED,
-    )
+    return schedule_values[sun_up_hours] >= _OCCUPIED
 
 
 def sun_down_hours(
@@ -183,7 +177,4 @@ def filter_schedule(
             "Illuminance column count must match sun-up schedule mask length. "
             f"Got {daylight_ill.shape[1]} and {occupied_sun_up_mask.shape[0]}."
         )
-    return cast(
-        "NDArray[np.float32]",
-        daylight_ill[:, occupied_sun_up_mask],
-    )
+    return daylight_ill[:, occupied_sun_up_mask]

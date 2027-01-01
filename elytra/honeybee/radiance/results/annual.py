@@ -33,7 +33,7 @@ from .common import (
     grid_count,
     grid_identifier,
     grid_infos,
-    load_grid_res,
+    read_res_folder,
 )
 
 
@@ -131,51 +131,6 @@ def read_annual_raw(
     }
 
 
-def read_metric_folder(
-    metric_folder: Union[str, "PathLike[str]"],
-    extension: str,
-) -> Dict[str, "NDArray[np.float32]"]:
-    """Read one official annual metric folder.
-
-    读取官方 recipe 计算的一种采光指标.
-
-    Args:
-        metric_folder: Folder containing annual metric result files.
-            一种采光指标的结果文件夹.
-        extension: Metric file extension.
-            结果文件的扩展名.
-
-    Returns:
-        Sensor grid identifiers mapped to metric arrays.
-        以传感器网格标识为键, 值为指标数组.
-    """
-    folder = Path(metric_folder)
-    if not folder.is_dir():
-        raise ValueError(
-            f"Invalid annual metric folder: {folder}"
-        )
-
-    values: Dict[str, "NDArray[np.float32]"] = {}
-    for grid_info in grid_infos(folder):
-        grid_id = grid_identifier(grid_info)
-        metric_file = folder / f"{grid_id}.{extension}"
-        if not metric_file.is_file():
-            raise FileNotFoundError(
-                f"Missing annual metric file: {metric_file}"
-            )
-
-        values[grid_id] = load_grid_res(
-            metric_file,
-            grid_count(grid_info),
-            grid_info.get(
-                "start_ln",
-                0,
-            ),
-        )
-
-    return values
-
-
 def read_annual_metrics(
     result: "AnnualResult",
 ) -> "AnnualMetricResults":
@@ -191,25 +146,11 @@ def read_annual_metrics(
         Official DA, cDA, UDI, lower UDI, and upper UDI results in percent.
         官方计算的 DA, cDA, UDI, 低于 UDI 下限和高于 UDI 上限的结果, 单位 %.
     """
+    metrics_folder = result["metrics"]
     return {
-        "da": read_metric_folder(
-            result["metrics"] / "da",
-            "da",
-        ),
-        "cda": read_metric_folder(
-            result["metrics"] / "cda",
-            "cda",
-        ),
-        "udi": read_metric_folder(
-            result["metrics"] / "udi",
-            "udi",
-        ),
-        "udi_lower": read_metric_folder(
-            result["metrics"] / "udi_lower",
-            "udi",
-        ),
-        "udi_upper": read_metric_folder(
-            result["metrics"] / "udi_upper",
-            "udi",
-        ),
+        "da": read_res_folder(metrics_folder / "da", "da"),
+        "cda": read_res_folder(metrics_folder / "cda", "cda"),
+        "udi": read_res_folder(metrics_folder / "udi", "udi"),
+        "udi_lower": read_res_folder(metrics_folder / "udi_lower", "udi"),
+        "udi_upper": read_res_folder(metrics_folder / "udi_upper", "udi"),
     }

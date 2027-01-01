@@ -26,7 +26,6 @@ if TYPE_CHECKING:
         ComfortResultMap,
         EnergyDataCollection,
         EUIResult,
-        HVACSizingCell,
         HVACSizingResult,
         TabularCell,
         TabularDataResult,
@@ -113,22 +112,16 @@ def load_result_dictionary(
     if raw_output_names is None:
         return ()
 
-    output_names = cast(
-        Tuple[str, ...],
-        tuple(raw_output_names),
-    )
+    output_names = tuple(raw_output_names)
     if len(keywords) == 0:
         return output_names
 
-    return cast(
-        Tuple[str, ...],
-        tuple(
-            filter_array_by_keywords(
-                output_names,
-                keywords,
-                not join_words,
-            )
-        ),
+    return tuple(
+        filter_array_by_keywords(
+            output_names,
+            keywords,
+            not join_words,
+        )
     )
 
 
@@ -229,7 +222,7 @@ def load_hvac_sizing(
         "component_values": tuple(
             tuple(
                 cast(
-                    "HVACSizingCell",
+                    "TabularCell",
                     value,
                 )
                 for value in component_size.values

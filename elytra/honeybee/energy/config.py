@@ -7,7 +7,6 @@ from __future__ import annotations
 from typing import (
     Tuple,
     Dict,
-    Iterable,
     TYPE_CHECKING,
 )
 if TYPE_CHECKING:
@@ -64,25 +63,6 @@ EFF_STANDARDS: Dict["EfficiencyStandardKeys", "EfficiencyStandards"] = {
     "2019": "ASHRAE_2019",
 }
 
-def _merge_outputs(
-    base_outputs: Iterable[str],
-    extra_outputs: Iterable[str],
-) -> Tuple[str, ...]:
-    """Merge default EnergyPlus output names with extra output names.
-
-    合并默认的和额外的 EnergyPlus 输出名称.
-    """
-    return tuple((*base_outputs, *extra_outputs))
-
-def _as_outputs(
-    names: Iterable[str],
-) -> Tuple[str, ...]:
-    """Store EnergyPlus output names with a fixed tuple structure.
-
-    把 EnergyPlus 输出名称存成 tuple.
-    """
-    return tuple(names)
-
 # Outputs of real HVAC systems. Same names as in the official Grasshopper
 # component "HB Read Room Energy Result".
 # 实际 HVAC 系统的输出, 名称和官方 Grasshopper 组件 "HB Read Room Energy Result" 相同.
@@ -134,32 +114,32 @@ ENERGY_OUTPUTS: Dict[
     EnergyResultName,
     Tuple[str, ...]
 ] = {
-    EnergyResultName.COOLING: _merge_outputs(
-        LoadBalance.COOLING,
-        COOLING_EXTRA_OUTPUTS,
+    EnergyResultName.COOLING: (
+        *LoadBalance.COOLING,
+        *COOLING_EXTRA_OUTPUTS,
     ),
-    EnergyResultName.HEATING: _merge_outputs(
-        LoadBalance.HEATING,
-        HEATING_EXTRA_OUTPUTS,
+    EnergyResultName.HEATING: (
+        *LoadBalance.HEATING,
+        *HEATING_EXTRA_OUTPUTS,
     ),
-    EnergyResultName.LIGHTING: _as_outputs(LoadBalance.LIGHTING),
-    EnergyResultName.ELECTRIC_EQUIP: _as_outputs(LoadBalance.ELECTRIC_EQUIP),
-    EnergyResultName.GAS_EQUIP: _as_outputs(LoadBalance.GAS_EQUIP),
-    EnergyResultName.PROCESS: _as_outputs(LoadBalance.PROCESS),
-    EnergyResultName.HOT_WATER: _merge_outputs(
-        LoadBalance.HOT_WATER,
-        HOT_WATER_EXTRA_OUTPUTS,
+    EnergyResultName.LIGHTING: LoadBalance.LIGHTING,
+    EnergyResultName.ELECTRIC_EQUIP: LoadBalance.ELECTRIC_EQUIP,
+    EnergyResultName.GAS_EQUIP: LoadBalance.GAS_EQUIP,
+    EnergyResultName.PROCESS: LoadBalance.PROCESS,
+    EnergyResultName.HOT_WATER: (
+        *LoadBalance.HOT_WATER,
+        *HOT_WATER_EXTRA_OUTPUTS,
     ),
     EnergyResultName.FAN_ELECTRIC: FAN_ELECTRIC_EXTRA_OUTPUTS,
     EnergyResultName.PUMP_ELECTRIC: PUMP_ELECTRIC_EXTRA_OUTPUTS,
-    EnergyResultName.PEOPLE_GAIN: _as_outputs(LoadBalance.PEOPLE_GAIN),
-    EnergyResultName.SOLAR_GAIN: _as_outputs(LoadBalance.SOLAR_GAIN),
-    EnergyResultName.INFIL_GAIN: _as_outputs(LoadBalance.INFIL_GAIN),
-    EnergyResultName.INFIL_LOSS: _as_outputs(LoadBalance.INFIL_LOSS),
-    EnergyResultName.VENT_LOSS: _as_outputs(LoadBalance.VENT_LOSS),
-    EnergyResultName.VENT_GAIN: _as_outputs(LoadBalance.VENT_GAIN),
-    EnergyResultName.NAT_VENT_GAIN: _as_outputs(LoadBalance.NAT_VENT_GAIN),
-    EnergyResultName.NAT_VENT_LOSS: _as_outputs(LoadBalance.NAT_VENT_LOSS),
+    EnergyResultName.PEOPLE_GAIN: LoadBalance.PEOPLE_GAIN,
+    EnergyResultName.SOLAR_GAIN: LoadBalance.SOLAR_GAIN,
+    EnergyResultName.INFIL_GAIN: LoadBalance.INFIL_GAIN,
+    EnergyResultName.INFIL_LOSS: LoadBalance.INFIL_LOSS,
+    EnergyResultName.VENT_LOSS: LoadBalance.VENT_LOSS,
+    EnergyResultName.VENT_GAIN: LoadBalance.VENT_GAIN,
+    EnergyResultName.NAT_VENT_GAIN: LoadBalance.NAT_VENT_GAIN,
+    EnergyResultName.NAT_VENT_LOSS: LoadBalance.NAT_VENT_LOSS,
 }
 
 # One plain name each, not a tuple: only then does Ladybug mark the data with

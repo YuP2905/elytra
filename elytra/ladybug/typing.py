@@ -50,8 +50,6 @@ type WeatherFilePaths = Tuple[
     Optional[Path],
 ]
 
-type NumericDataInput = Union["BaseCollection", float, int]
-
 type NumericDataValue = Union["BaseCollection", float, int]
 
 # 0: city, 1: suburban, 2: country, 3: water.
@@ -71,45 +69,3 @@ type LadybugPointVector = Union[
 # Time of a value: a DateTime, or the number of an hour, day, or month.
 # 数值对应的时间: DateTime, 或者小时, 日, 月的序号.
 type DataDateTimeValue = Union["DateTime", float, int]
-
-type DataInterval = Literal[
-    "hourly",
-    "monthly",
-    "daily",
-    "monthly-per-hour",
-]
-
-# Without "type", get_args() can read the names from it.
-# 不加 "type", get_args() 才能读取这些名称.
-LadybugColorSetName = Literal[
-    "Original Ladybug",
-    "Nuanced Ladybug",
-    "Multi-colored Ladybug",
-    "Ecotect",
-    "View Study",
-    "Shadow Study",
-    "Glare Study",
-    "Annual Comfort",
-    "Thermal Comfort",
-    "Peak Load Balance",
-    "Heat Sensation",
-    "Cold Sensation",
-    "Benefit/Harm",
-    "Harm",
-    "Benefit",
-    "Shade Benefit/Harm",
-    "Shade Harm",
-    "Shade Benefit",
-    "Energy Balance",
-    "Energy Balance Storage",
-    "THERM",
-    "Cloud Cover",
-    "Black to White",
-    "Blue Green Red",
-    "Multicolored 2",
-    "Multicolored 3",
-    "OpenStudio Palette",
-    "Cividis",
-    "Viridis",
-    "Parula",
-]

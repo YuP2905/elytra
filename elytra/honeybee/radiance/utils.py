@@ -73,12 +73,9 @@ def load_npy(
             "Result npy must have shape "
             f"(sensor_count, timestep_count). Got {array.shape}."
         )
-    return cast(
-        "NDArray[np.float32]",
-        np.asarray(
-            array,
-            dtype=np.float32,
-        ),
+    return np.asarray(
+        array,
+        dtype=np.float32,
     )
 
 
@@ -113,7 +110,4 @@ def load_sun_up_hours(
         raise ValueError(
             "Sun-up hour indices must be between 0 and 8759."
         )
-    return cast(
-        "NDArray[np.int64]",
-        indices,
-    )
+    return indices

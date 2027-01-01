@@ -71,18 +71,12 @@ def load_res(
             f"Invalid Radiance result file: {res_path}"
         )
 
-    values = np.loadtxt(
+    return np.loadtxt(
         res_path,
         dtype=np.float32,
-    )
-    # For a single value, loadtxt returns an array without a dimension.
-    # 只有一个数值时, loadtxt 返回的数组没有维度.
-    return cast(
-        "NDArray[np.float32]",
-        np.atleast_1d(values).astype(
-            np.float32,
-            copy=False,
-        ),
+        # Otherwise, a single value becomes an array without a dimension.
+        # 否则, 只有一个数值时返回的数组没有维度.
+        ndmin=1,
     )
 
 
@@ -185,38 +179,35 @@ def load_grid_res(
         One-dimensional sensor result values.
         每个传感器的结果, 一维数组.
     """
-    values = np.loadtxt(
+    array = np.loadtxt(
         res_file,
         dtype=np.float32,
         skiprows=start_line,
         max_rows=sensor_count,
+        ndmin=1,
     )
-    array = cast(
-        "NDArray[np.float32]",
-        np.atleast_1d(values).astype(
-            np.float32,
-            copy=False,
-        ),
+    check_sensor_count(
+        array,
+        sensor_count,
+        res_file,
     )
-    if array.shape[0] != sensor_count:
-        check_sensor_count(
-            array,
-            sensor_count,
-            res_file,
-        )
     return array
 
 
 def read_res_folder(
     result_folder: Union[str, "PathLike[str]"],
+    extension: str = "res",
 ) -> Dict[str, "NDArray[np.float32]"]:
     """Read one Radiance result folder keyed by sensor grid identifier.
 
     读取一个 Radiance 结果文件夹, 以传感器网格标识为键.
 
     Args:
-        result_folder: Folder containing ``.res`` files and ``grids_info.json``.
-            包含 ``.res`` 文件和 ``grids_info.json`` 的文件夹.
+        result_folder: Folder containing result files and ``grids_info.json``.
+            包含结果文件和 ``grids_info.json`` 的文件夹.
+        extension: Extension of the result files. The annual daylight metrics have
+            their own ones, for example ``da``.
+            结果文件的扩展名. 全年采光指标使用自己的扩展名, 例如 ``da``.
 
     Returns:
         Sensor grid identifiers mapped to one-dimensional result arrays.
@@ -231,7 +222,7 @@ def read_res_folder(
     results: Dict[str, "NDArray[np.float32]"] = {}
     for grid_info in grid_infos(folder):
         grid_id = grid_identifier(grid_info)
-        res_file = folder / f"{grid_id}.res"
+        res_file = folder / f"{grid_id}.{extension}"
         if not res_file.is_file():
             raise FileNotFoundError(
                 f"Missing Radiance result file: {res_file}"

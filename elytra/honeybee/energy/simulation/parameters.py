@@ -489,7 +489,6 @@ def simulation_parameter(
         simulation_control=simulation_control,
         shadow_calculation=shadow_calculation,
         sizing_parameter=sizing_parameter,
-        north_angle=north_value,  # pyright: ignore[reportArgumentType]
         terrain_type=terrain_value,
     )
 

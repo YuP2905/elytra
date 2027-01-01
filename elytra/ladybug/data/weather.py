@@ -50,7 +50,6 @@ from ladybug_comfort.wc import windchill_temp
 
 if TYPE_CHECKING:
     from ..typing import (
-        NumericDataInput,
         NumericDataValue,
         WindTerrain,
     )
@@ -149,9 +148,9 @@ def degree_days(
 
 
 def humidity_metrics(
-    dry_bulb: "NumericDataInput",
-    rel_humid: "NumericDataInput",
-    pressure: "NumericDataInput" = 101325,
+    dry_bulb: "NumericDataValue",
+    rel_humid: "NumericDataValue",
+    pressure: "NumericDataValue" = 101325,
 ) -> Tuple[
     "NumericDataValue",
     "NumericDataValue",
@@ -229,8 +228,8 @@ def humidity_metrics(
 
 
 def relative_humidity_from_dew_point(
-    dry_bulb: "NumericDataInput",
-    dew_point: "NumericDataInput",
+    dry_bulb: "NumericDataValue",
+    dew_point: "NumericDataValue",
 ) -> "NumericDataValue":
     """Calculate relative humidity from dry bulb and dew point temperature.
 
@@ -261,10 +260,10 @@ def relative_humidity_from_dew_point(
 
 
 def thermal_indices(
-    air_temp: "NumericDataInput",
-    rel_humid: "NumericDataInput",
-    wind_vel: "NumericDataInput",
-    mrt: Optional["NumericDataInput"] = None,
+    air_temp: "NumericDataValue",
+    rel_humid: "NumericDataValue",
+    wind_vel: "NumericDataValue",
+    mrt: Optional["NumericDataValue"] = None,
 ) -> Tuple[
     "NumericDataValue",
     "NumericDataValue",
@@ -333,7 +332,7 @@ def thermal_indices(
 
 
 def wind_speed(
-    met_wind_vel: "NumericDataInput",
+    met_wind_vel: "NumericDataValue",
     height: float = 1.0,
     terrain: "WindTerrain" = "city",
     met_height: float = 10.0,

@@ -70,14 +70,6 @@ type EfficiencyStandards = Literal[
 # The same standards and their short names, see EFF_STANDARDS in config.py.
 # 同样的标准和它们的简写, 见 config.py 的 EFF_STANDARDS.
 type EfficiencyStandardKeys = Literal[
-    # "DOE_Ref_Pre_1980",
-    # "DOE_Ref_1980_2004",
-    # "ASHRAE_2004",
-    # "ASHRAE_2007",
-    # "ASHRAE_2010",
-    # "ASHRAE_2013",
-    # "ASHRAE_2016",
-    # "ASHRAE_2019",
     EfficiencyStandards,
     "pre_1980",
     "1980_2004",
@@ -279,6 +271,8 @@ class EUIResult(TypedDict):
     end_uses: EUIEndUses
 
 
+# One value and one row of an EnergyPlus table.
+# EnergyPlus 表格里的一个值和一行.
 type TabularCell = Union[str, int, float, None]
 type TabularRow = Tuple[TabularCell, ...]
 
@@ -294,10 +288,6 @@ class TabularDataResult(TypedDict):
     column_names: Tuple[str, ...]
 
 
-type HVACSizingCell = Union[str, int, float, None]
-type HVACSizingRow = Tuple[HVACSizingCell, ...]
-
-
 class HVACSizingResult(TypedDict):
     """Peak loads of the zones and sizes of the HVAC components.
 
@@ -309,7 +299,7 @@ class HVACSizingResult(TypedDict):
     zone_peak_heat: Tuple[float, ...]
     component_types: Tuple[str, ...]
     component_properties: Tuple[Tuple[str, ...], ...]
-    component_values: Tuple[HVACSizingRow, ...]
+    component_values: Tuple[TabularRow, ...]
 
 
 # Cooling loads and heating loads.

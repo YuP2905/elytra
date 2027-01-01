@@ -81,11 +81,11 @@ def download_weathers(
         download_file_name = f"{weather_name}.zip"
 
         repl_section = f"{weather_name}/all"
-        new_sction = f"{weather_name}/{weather_name}.zip"
+        new_section = f"{weather_name}/{weather_name}.zip"
 
         weather_url = weather_url.replace(
             repl_section,
-            new_sction,
+            new_section,
         )
         weather_url = weather_url.replace(
             "www.energyplus.net/weather-download",

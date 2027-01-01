@@ -20,7 +20,7 @@ from elytra_component.logger import LevelPrefixFormatter, logger
 EXAMPLE_DIR = Path(__file__).parent / "example"
 HBJSON = EXAMPLE_DIR / "model" / "baseline.hbjson"
 EPW = EXAMPLE_DIR / "weather" / "USA_CA_San_Francisco" / "USA_CA_San.Francisco-Presidio.994016_TMYx.epw"
-OUTPUT = Path("./outputs/north")
+OUTPUT = Path("./outputs/usage_ex_3")
 NORTHS = (0.0, 90.0, 180.0, 270.0)
 
 

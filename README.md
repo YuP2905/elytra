@@ -77,7 +77,7 @@ If you only read existing simulation results, OpenStudio, EnergyPlus, and Radian
 
 The first two modes can run Energy and Radiance simulations. The third mode only uses result reading and post-processing features.
 
-[usage_ex_1.py](usage_ex_1.py) is a complete example for Mode 1, and [usage_ex_2.py](usage_ex_2.py) for Mode 2. To run many models, see [Several Simulations](#several-simulations).
+[usage_ex_1.py](usage_ex_1.py) is a complete example for Mode 1, and [usage_ex_2.py](usage_ex_2.py) for Mode 2. The second one also shows how to read the illuminance of every hour. To run many models, see [Several Simulations](#several-simulations).
 
 `elytra-component 0.1.0` needs the engines of Ladybug Tools 1.10.0:
 

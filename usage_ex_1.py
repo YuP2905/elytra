@@ -21,8 +21,8 @@ from elytra_component.honeybee.radiance import (
 EXAMPLE_DIR = Path(__file__).parent / "example"
 HBJSON = EXAMPLE_DIR / "model" / "baseline.hbjson"
 EPW = EXAMPLE_DIR / "weather" / "USA_CA_San_Francisco" / "USA_CA_San.Francisco-Presidio.994016_TMYx.epw"
-EP_OUTPUT = "./outputs/energy"
-RD_OUTPUT = "./outputs/radiance"
+EP_OUTPUT = Path("./outputs/usage_ex_1/energy")
+RD_OUTPUT = Path("./outputs/usage_ex_1/radiance")
 
 
 if __name__ == "__main__":

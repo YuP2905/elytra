@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-# Example 2: use your own engines.
-# The only difference to example 1 is configure_runtime(...).
+# Example 2: use your own engines, and calculate the illuminance of every hour.
+# Your own engines only need configure_runtime(...).
 
 from pathlib import Path
 
@@ -14,16 +14,17 @@ from elytra_component.honeybee.energy import (
     write_hbjson_2_osm,
 )
 from elytra_component.honeybee.radiance import (
-    certain_illuminance,
-    read_pit_results,
-    run_pit_grid,
+    load_sun_up_hours,
+    read_annual_raw,
+    run_annual,
 )
+from elytra_component.ladybug.data import calculate_hoy
 
 EXAMPLE_DIR = Path(__file__).parent / "example"
 HBJSON = EXAMPLE_DIR / "model" / "baseline.hbjson"
 EPW = EXAMPLE_DIR / "weather" / "USA_CA_San_Francisco" / "USA_CA_San.Francisco-Presidio.994016_TMYx.epw"
-EP_OUTPUT = "./outputs/energy"
-RD_OUTPUT = "./outputs/radiance"
+EP_OUTPUT = Path("./outputs/usage_ex_2/energy")
+RD_OUTPUT = Path("./outputs/usage_ex_2/radiance")
 
 if __name__ == "__main__":
     # One folder with all engines. Call it once, before the first simulation.
@@ -54,12 +55,20 @@ if __name__ == "__main__":
     print("EnergyPlus:", energy_folders.energyplus_exe)
     print("Result file:", energy["sql"])
 
-    # Daylight simulation with Radiance
-    daylight = run_pit_grid(
+    # Hourly illuminance of a whole year with Radiance
+    daylight = run_annual(
         HBJSON,
-        certain_illuminance(),
+        EPW,
         folder=RD_OUTPUT,
         silent=False
     )
     print("Radiance:", radiance_folders.radbin_path)
-    print("Illuminance (lux):", read_pit_results(daylight))
+
+    # One row per sensor, one column per hour with daylight. The other hours are dark.
+    hours = load_sun_up_hours(daylight["results"] / "sun-up-hours.txt")
+    noon = calculate_hoy(month=6, day=21, hour=12)[0]
+    for window_group, illuminance in read_annual_raw(daylight).items():
+        for grid, lux in illuminance["total"].items():
+            print(f"Hourly illuminance (lux) of {grid}, {window_group}: {lux.shape}")
+            print(lux)
+            print("21 June, 12:00:", lux[:, hours == noon])

@@ -1,3 +1,8 @@
+"""Names of the Ladybug color sets and the default one.
+
+Ladybug 配色的名称和默认配色.
+"""
+
 from __future__ import annotations
 from typing import (
     Final,
@@ -19,6 +24,11 @@ DEFAULT_COLORSET = LADYBUG_COLORSET_NAMES[DEFAULT_COLORSET_INDEX]
 
 @dataclass(frozen=True, slots=True)
 class VisualizationConfig:
+    """Names of the Ladybug color sets and the default one.
+
+    Ladybug 配色的名称和默认配色.
+    """
+
     DEFAULT_COLORSET_INDEX: Final[int]
     LADYBUG_COLORSET_NAMES: Final[Tuple[LadybugColorSetName, ...]]
     DEFAULT_COLORSET: Final[LadybugColorSetName]

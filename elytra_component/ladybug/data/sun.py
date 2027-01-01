@@ -1,3 +1,8 @@
+"""Sun path and positions of the sun.
+
+太阳轨迹和太阳位置.
+"""
+
 from __future__ import annotations
 from typing import (
     List,
@@ -30,17 +35,24 @@ def create_sunpath(
 ) -> Sunpath:
     """Create a Ladybug Sunpath from a Ladybug location.
 
+    由 Ladybug 的 Location 创建太阳轨迹.
+
     Args:
         location: Ladybug location.
-        north: North angle in degrees.
+            Ladybug 的 Location.
+        north: North angle in degrees, counterclockwise from the Y-axis.
+            北向角, 单位为度, 从 Y 轴逆时针计算.
         dl_saving: Optional daylight saving analysis period.
+            可选的夏令时时段.
 
     Returns:
         Ladybug Sunpath object.
+        Ladybug 的 Sunpath 对象.
     """
     return Sunpath.from_location(
         location,
         # don't use cast!
+        # 不要使用 cast!
         north,  # pyright: ignore[reportArgumentType]
         dl_saving,
     )
@@ -53,13 +65,19 @@ def get_suns(
 ) -> Tuple["Sun", ...]:
     """Calculate daytime suns for hours of year.
 
+    计算全年指定小时的太阳, 只保留白天的.
+
     Args:
         sunpath: Ladybug Sunpath object.
+            Ladybug 的 Sunpath 对象.
         hoys: Hours of year.
+            全年第几小时 (HOY).
         solar_time: Whether to use solar time.
+            是否使用太阳时.
 
     Returns:
         Sun objects that are above the horizon.
+        位于地平线以上的太阳对象.
     """
     suns: List["Sun"] = []
     for hoy in hoys:
@@ -78,11 +96,15 @@ def get_sun_vectors(
 ) -> Tuple["Vector3D", ...]:
     """Return Ladybug sun vectors from suns.
 
+    返回太阳对象的 Ladybug 太阳向量.
+
     Args:
         suns: Sun objects.
+            太阳对象.
 
     Returns:
         Sun direction vectors.
+        太阳光线的方向向量.
     """
     return tuple(
         sun.sun_vector
@@ -95,11 +117,15 @@ def get_sun_datetimes(
 ) -> Tuple["DateTime", ...]:
     """Return Ladybug datetimes from suns.
 
+    返回太阳对象的 Ladybug 日期时间.
+
     Args:
         suns: Sun objects.
+            太阳对象.
 
     Returns:
         Ladybug DateTime values from the sun objects.
+        太阳对象的 Ladybug DateTime.
     """
     return tuple(
         cast("DateTime", sun.datetime)
@@ -114,13 +140,19 @@ def get_sunpath_polylines(
 ) -> Tuple["Polyline3D", ...]:
     """Return hourly analemma polylines for a sunpath.
 
+    返回太阳轨迹里每个小时的 8 字线 (analemma).
+
     Args:
         sunpath: Ladybug Sunpath object.
+            Ladybug 的 Sunpath 对象.
         steps_per_month: Number of interpolation steps per month.
+            每月的插值步数.
         solar_time: Whether to use solar time.
+            是否使用太阳时.
 
     Returns:
         Hourly analemma polylines.
+        每个小时的 8 字线.
     """
     if steps_per_month < 1 or steps_per_month > 28:
         raise ValueError(
@@ -143,13 +175,19 @@ def get_sunpath_arcs(
 ) -> Tuple["Arc3D", ...]:
     """Return monthly or selected daily sunpath arcs.
 
+    返回每月或指定日期的太阳轨迹弧线.
+
     Args:
         sunpath: Ladybug Sunpath object.
+            Ladybug 的 Sunpath 对象.
         daily: Whether to return arcs only for dates in ``datetimes``.
+            是否只返回 ``datetimes`` 里的日期的弧线.
         datetimes: DateTime values used when ``daily`` is true.
+            ``daily`` 为 true 时使用的 DateTime.
 
     Returns:
         Sunpath day arcs.
+        每天的太阳轨迹弧线.
     """
     if daily and datetimes is None:
         raise ValueError(
@@ -188,11 +226,15 @@ def get_sun_points(
 ) -> Tuple["Point3D", ...]:
     """Return 3D positions for suns.
 
+    返回太阳的 3D 位置.
+
     Args:
         suns: Sun objects.
+            太阳对象.
 
     Returns:
         Sun position points.
+        太阳位置的点.
     """
     return tuple(
         sun.position_3d()
@@ -205,11 +247,15 @@ def get_sun_altitudes_azimuths(
 ) -> "NDArray[np.float64]":
     """Return sun altitude and azimuth values.
 
+    返回太阳的高度角和方位角.
+
     Args:
         suns: Sun objects.
+            太阳对象.
 
     Returns:
         Float64 array with shape ``(2, n)`` ordered as altitude and azimuth.
+        形状为 ``(2, n)`` 的 float64 数组, 依次为高度角和方位角.
     """
     altitude_azimuth: List[Tuple[float, float]] = []
     for sun in suns:

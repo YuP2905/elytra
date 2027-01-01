@@ -25,6 +25,14 @@ NORTHS = (0.0, 90.0, 180.0, 270.0)
 
 
 def simulate(north: float) -> None:
+    """Simulate the model with a north angle, and log its average temperature.
+
+    Args:
+        north: North angle in degrees, counterclockwise from the Y-axis.
+
+    Returns:
+        None.
+    """
     files = write_hbjson_2_osm(
         HBJSON,
         EPW,
@@ -51,8 +59,10 @@ def simulate(north: float) -> None:
 
 
 if __name__ == "__main__":
-    logger.setLevel("DEBUG")    # Also shows the details that the engines print.
-    # logger.setLevel("WARNING")  # Only shows problems and the progress bars.
+    # Also shows the details that the engines print.
+    logger.setLevel("DEBUG")
+    # Only shows problems and the progress bars.
+    # logger.setLevel("WARNING")
 
     # Write the messages to a file, too.
     OUTPUT.mkdir(parents=True, exist_ok=True)

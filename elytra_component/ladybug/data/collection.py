@@ -1,3 +1,8 @@
+"""Split, filter, and align data collections.
+
+拆分, 筛选和对齐数据集合.
+"""
+
 from __future__ import annotations
 from typing import (
     List,
@@ -39,13 +44,17 @@ def deconstruct_data(
 ) -> Tuple["Header", Tuple[float, ...]]:
     """Deconstruct a Ladybug data collection into header and values.
 
+    把 Ladybug 数据集合拆成 header 和数值.
+
     Args:
         data: A Ladybug data collection.
+            Ladybug 数据集合.
 
     Returns:
         A tuple containing:
         - header: The collection header.
         - values: The collection values converted to float.
+        header, 以及转换成 float 的数值.
     """
     return (
         data.header,
@@ -61,8 +70,11 @@ def deconstruct_header(
 ) -> Tuple["DataTypeBase", str, "AnalysisPeriod", Tuple[str, ...]]:
     """Deconstruct a Ladybug header into its fields.
 
+    把 Ladybug 的 header 拆成各个字段.
+
     Args:
         header: A Ladybug header.
+            Ladybug 的 header.
 
     Returns:
         A tuple containing:
@@ -70,6 +82,7 @@ def deconstruct_header(
         - unit: Header unit.
         - analysis_period: Header analysis period.
         - metadata: Metadata entries formatted as ``key: value``.
+        数据类型, 单位, 分析时段, 以及格式为 ``key: value`` 的元数据.
     """
     metadata_values = cast("Mapping[str, HeaderMetadataValue]", header.metadata)
     metadata = tuple(
@@ -89,11 +102,15 @@ def data_datetimes(
 ) -> Tuple["DataDateTimeValue", ...]:
     """Return the hour, day, or month values associated with collection values.
 
+    返回数据集合里每个数值对应的时间.
+
     Args:
         data: Ladybug data collection.
+            Ladybug 数据集合.
 
     Returns:
-        DateTime, HOY, or monthly hour values associated with the collection.
+        HOY for hourly data, day of the year for daily data, or month for monthly data.
+        逐时数据为 HOY, 逐日数据为全年第几天, 逐月数据为月份.
     """
     if isinstance(data, HourlyDiscontinuousCollection):
         datetimes = cast(Sequence["DateTime"], data.datetimes)
@@ -132,13 +149,18 @@ def filter_data_collection_by_statement(
 ) -> Union[BaseCollection, Tuple[BaseCollection, ...]]:
     """Filter one or more Ladybug data collections by a statement.
 
+    按条件语句筛选一个或多个 Ladybug 数据集合.
+
     Args:
         data: One collection or aligned collections.
-        statement: Ladybug conditional statement.
+            一个数据集合, 或时间对齐的多个数据集合.
+        statement: Ladybug conditional statement, such as ``a > 25``.
+            Ladybug 条件语句, 例如 ``a > 25``.
 
     Returns:
         One filtered collection when one collection is supplied, otherwise a
         tuple of filtered collections.
+        输入一个数据集合时返回一个, 否则返回 tuple.
     """
     data_collections = (data,) if isinstance(data, BaseCollection) else tuple(data)
     filtered_data = cast(
@@ -158,12 +180,17 @@ def align_hoys_by_hourly_data_collection(
 ) -> "NDArray[np.float64]":
     """Return HOYs that exist in one or more aligned hourly collections.
 
+    返回逐时数据集合里存在的 HOY.
+
     Args:
         hoys: One HOY or multiple HOY values.
+            一个或多个 HOY.
         data: One hourly collection or aligned hourly collections.
+            一个逐时数据集合, 或时间对齐的多个逐时数据集合.
 
     Returns:
         Float64 array of HOY values that exist in the hourly collection data.
+        逐时数据集合里存在的 HOY, float64 数组.
     """
     hoy_values = (hoys,) if isinstance(hoys, (float, int)) else tuple(hoys)
     if isinstance(
@@ -211,13 +238,18 @@ def align_hourly_data_collection_by_suns(
 ) -> Union["HourlyDataCollection", Tuple["HourlyDataCollection", ...]]:
     """Filter hourly collections to the datetimes represented by suns.
 
+    只保留太阳对象所在时刻的逐时数据.
+
     Args:
         data: One hourly collection or aligned hourly collections.
+            一个逐时数据集合, 或时间对齐的多个逐时数据集合.
         suns: Sun objects whose datetimes define the filter.
+            用它们的时刻筛选数据的太阳对象.
 
     Returns:
         One filtered hourly collection when one collection is supplied,
         otherwise a tuple of filtered hourly collections.
+        输入一个逐时数据集合时返回一个, 否则返回 tuple.
     """
     if isinstance(
         data,

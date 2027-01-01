@@ -1,3 +1,8 @@
+"""Set up and run the energy simulation.
+
+设置和运行能耗模拟.
+"""
+
 from __future__ import annotations
 
 from .parameters import (

@@ -27,7 +27,8 @@ EP_OUTPUT = Path("./outputs/usage_ex_2/energy")
 RD_OUTPUT = Path("./outputs/usage_ex_2/radiance")
 
 if __name__ == "__main__":
-    logger.setLevel("INFO")  # Hides the details that the engines print.
+    # Hides the details that the engines print.
+    logger.setLevel("INFO")
 
     # One folder with all engines. Call it once, before the first simulation.
     configure_runtime("D:\\LadybugEngines\\1.10.0")

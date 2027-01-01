@@ -1,3 +1,8 @@
+"""Energy simulation with OpenStudio and EnergyPlus.
+
+用 OpenStudio 和 EnergyPlus 模拟能耗.
+"""
+
 from __future__ import annotations
 
 from .result import (

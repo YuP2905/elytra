@@ -1,3 +1,8 @@
+"""Daylight and radiation simulation with Radiance.
+
+用 Radiance 模拟采光和太阳辐射.
+"""
+
 from __future__ import annotations
 
 from .metrics import (

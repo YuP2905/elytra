@@ -1,3 +1,8 @@
+"""Names that OpenStudio and EnergyPlus use for options and outputs.
+
+OpenStudio 和 EnergyPlus 的选项名称和输出名称.
+"""
+
 from __future__ import annotations
 from typing import (
     Tuple,
@@ -23,6 +28,8 @@ from .typing import (
 from honeybee_energy.result.loadbalance import LoadBalance
 
 
+# Solar distribution by its number in Grasshopper or its EnergyPlus name.
+# 太阳辐射的分布方式, 键为 Grasshopper 里的编号或 EnergyPlus 名称.
 SOLAR_DISTRIBUTIONS: Dict["SolarDistributionKeys", "SolarDistributionValues"] = {
     "0": "MinimalShadowing",
     "1": "FullExterior",
@@ -36,6 +43,8 @@ SOLAR_DISTRIBUTIONS: Dict["SolarDistributionKeys", "SolarDistributionValues"] = 
     "FullInteriorAndExteriorWithReflections": "FullInteriorAndExteriorWithReflections",
 }
 
+# Efficiency standard by its OpenStudio name or a short name.
+# 节能标准, 键为 OpenStudio 名称或简写.
 EFF_STANDARDS: Dict["EfficiencyStandardKeys", "EfficiencyStandards"] = {
     "DOE_Ref_Pre_1980": "DOE_Ref_Pre_1980",
     "DOE_Ref_1980_2004": "DOE_Ref_1980_2004",
@@ -59,17 +68,24 @@ def _merge_outputs(
     base_outputs: Iterable[str],
     extra_outputs: Iterable[str],
 ) -> Tuple[str, ...]:
-    """Merge default EnergyPlus output names with extra output names."""
+    """Merge default EnergyPlus output names with extra output names.
+
+    合并默认的和额外的 EnergyPlus 输出名称.
+    """
     return tuple((*base_outputs, *extra_outputs))
 
 def _as_outputs(
     names: Iterable[str],
 ) -> Tuple[str, ...]:
-    """Store EnergyPlus output names with a fixed tuple structure."""
+    """Store EnergyPlus output names with a fixed tuple structure.
+
+    把 EnergyPlus 输出名称存成 tuple.
+    """
     return tuple(names)
 
 # Outputs of real HVAC systems. Same names as in the official Grasshopper
 # component "HB Read Room Energy Result".
+# 实际 HVAC 系统的输出, 名称和官方 Grasshopper 组件 "HB Read Room Energy Result" 相同.
 COOLING_EXTRA_OUTPUTS: Tuple[str, ...] = (
     "Cooling Coil Electricity Energy",
     "Chiller Electricity Energy",
@@ -110,6 +126,10 @@ PUMP_ELECTRIC_EXTRA_OUTPUTS: Tuple[str, ...] = (
     "Pump Electricity Energy",
 )
 
+# EnergyPlus outputs of each room result. LoadBalance has the names for ideal air
+# systems, the tuples above have those for real systems.
+# 每项房间结果对应的 EnergyPlus 输出. LoadBalance 包含理想空调系统的名称,
+# 上面的 tuple 包含实际系统的名称.
 ENERGY_OUTPUTS: Dict[
     EnergyResultName,
     Tuple[str, ...]
@@ -144,10 +164,14 @@ ENERGY_OUTPUTS: Dict[
 
 # One plain name each, not a tuple: only then does Ladybug mark the data with
 # "Surface", which is needed to match it to the faces of a model.
+# 每项只用一个名称, 不用 tuple: 只有这样, Ladybug 才会给数据加上 "Surface" 标记,
+# 用来对应模型的面.
 FACE_OUTPUTS: Dict[FaceResultName, str] = {
     FaceResultName.FACE_INDOOR_TEMP: "Surface Inside Face Temperature",
     FaceResultName.FACE_OUTDOOR_TEMP: "Surface Outside Face Temperature",
 }
+# Heat flow through the faces. Windows have separate outputs for loss and gain.
+# 通过各个面的热流. 窗户的失热和得热是两个输出.
 OPAQUE_ENERGY_FLOW_OUTPUT = LoadBalance.OPAQUE_ENERGY_FLOW
 WINDOW_LOSS_ENERGY_OUTPUT = LoadBalance.WINDOW_LOSS
 WINDOW_GAIN_ENERGY_OUTPUT = LoadBalance.WINDOW_GAIN

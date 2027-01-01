@@ -13,6 +13,7 @@ dependencies = [
     "numpy==1.26.4",
     "tqdm>=4.68,<5",
     # The versions of the formal Ladybug Tools 1.10.0 release. Change them together.
+    # Ladybug Tools 1.10.0 正式版使用的版本, 需要一起更新.
     "ladybug-core==0.44.36",
     "ladybug-geometry==1.34.19",
     "ladybug-comfort==0.18.103",
@@ -25,6 +26,7 @@ dependencies = [
     "lbt-recipes==0.27.1",
     # queenbee-local imports distutils, which Python 3.12 removed and setuptools
     # still provides.
+    # queenbee-local 需要 distutils, Python 3.12 已经移除它, 由 setuptools 提供.
     "setuptools<85",
 ]
 
@@ -61,6 +63,7 @@ reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.pytest.ini_options]
 # A Radiance recipe needs much longer than all other tests together.
+# 一个 Radiance recipe 的时间比其他所有测试加起来还长.
 addopts = ["-m", "not slow"]
 markers = [
     "engine: tests that require OpenStudio, EnergyPlus, or Radiance binaries",

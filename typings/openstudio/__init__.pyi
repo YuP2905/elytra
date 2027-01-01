@@ -1,5 +1,7 @@
 # The OpenStudio SDK has no type information. These are the types of the few names
 # that this project uses. Add others here when they are needed.
+# OpenStudio SDK 没有类型信息. 这里是本项目用到的几个名称的类型,
+# 需要其他名称时在这里添加.
 from typing import Tuple
 
 Warn: int

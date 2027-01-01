@@ -1,3 +1,8 @@
+"""Convert Ladybug geometry to NumPy arrays.
+
+把 Ladybug 几何转换成 NumPy 数组.
+"""
+
 from __future__ import annotations
 
 from .geometry import (

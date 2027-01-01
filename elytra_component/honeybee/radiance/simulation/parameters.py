@@ -1,3 +1,8 @@
+"""Run settings and Radiance parameters of a recipe.
+
+recipe 的运行设置和 Radiance 参数.
+"""
+
 from __future__ import annotations
 
 from typing import (
@@ -33,21 +38,31 @@ def recipe_settings(
 ) -> RecipeSettings:
     """Create lbt-recipes run settings.
 
+    创建 lbt-recipes 的运行设置.
+
     Args:
         folder: Recipe project folder.
+            recipe 的项目文件夹.
         workers: Number of worker processes.
+            并行进程数.
         reload_old: Reuse a previous recipe run when possible. Without it, only the
             results of a run stay, so the previous run also needs this setting.
+            是否沿用上次运行已经完成的步骤. 不启用时只保留结果文件,
+            所以上次运行也要启用.
         debug_folder: Optional folder in which the steps run. If a step fails, its
             files stay there.
+            可选, 各步骤运行时使用的文件夹. 步骤失败时, 它的文件会留在这里.
 
     Returns:
         Recipe settings used by lbt-recipes.
+        lbt-recipes 使用的设置.
     """
     return RecipeSettings(
         str(Path(folder)) if folder is not None else None,
         workers,
         reload_old,
+        # report_out is off, because this project shows the text of the recipe itself.
+        # 关闭 report_out, 因为本项目自己显示 recipe 的输出.
         False,
         debug_folder=str(Path(debug_folder)) if debug_folder is not None else None,
     )
@@ -60,13 +75,20 @@ def radiance_parameter(
 ) -> str:
     """Create a Radiance parameter string for a recipe type.
 
+    为一种 recipe 生成 Radiance 参数字符串.
+
     Args:
         recipe_type: Radiance command family used by the recipe.
+            recipe 类型, 决定使用哪一组 Radiance 参数.
         detail_level: Preset detail level.
-        additional_par: Extra Radiance command parameters.
+            预设的精度.
+        additional_par: Extra Radiance command parameters, which replace the preset
+            ones.
+            额外的 Radiance 参数, 会替换预设值.
 
     Returns:
         Radiance command parameter string.
+        Radiance 参数字符串.
     """
     command_name = RECIPE_TYPES[recipe_type.lower()]
     detail = DETAIL_LEVELS[detail_level.lower()]

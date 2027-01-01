@@ -1,3 +1,8 @@
+"""Occupied hours for the daylight metrics.
+
+采光指标的使用时间.
+"""
+
 from __future__ import annotations
 
 from os import PathLike
@@ -23,12 +28,16 @@ def schedule_array(
 ) -> "NDArray[np.float32]":
     """Convert a Radiance schedule input to a 8760-value numeric array.
 
+    把各种时间表转换成包含 8760 个数值的数组.
+
     Args:
         schedule: Schedule identifier, CSV path, Honeybee schedule, Ladybug
             hourly collection, or numeric sequence.
+            时间表名称, CSV 路径, Honeybee 时间表, Ladybug 逐时数据或数值序列.
 
     Returns:
         Float32 schedule array with 8760 values.
+        包含 8760 个数值的 float32 数组.
     """
     if isinstance(schedule, str):
         schedule_path = Path(schedule)
@@ -71,6 +80,8 @@ def schedule_array(
         )
 
     values = np.ravel(cast("NDArray[np.float32]", values))
+    # Text in a CSV file, such as a header, is read as NaN.
+    # CSV 文件里的文字 (例如表头) 会读成 NaN.
     values = values[~np.isnan(values)]
     if values.shape[0] != 8760:
         raise ValueError(
@@ -88,17 +99,24 @@ def sun_up_mask(
 ) -> "NDArray[np.bool_]":
     """Return occupied sun-up columns for an annual daylight result matrix.
 
+    找出全年采光矩阵里属于使用时间的列.
+
     Args:
         schedule_values: Schedule values for all 8760 hours.
+            全年 8760 小时的时间表数值.
         sun_up_hours: Sun-up hour indices represented by result columns.
+            结果的每一列对应全年第几小时.
 
     Returns:
         Boolean mask aligned to annual daylight matrix columns.
+        和矩阵的列一一对应的布尔数组.
     """
     if schedule_values.shape[0] != 8760:
         raise ValueError(
             f"Schedule must contain 8760 values. Got {schedule_values.shape[0]}."
         )
+    # As in the official Grasshopper components, 0.1 or more is occupied.
+    # 和官方 Grasshopper 组件相同, 数值达到 0.1 就算使用时间.
     return cast(
         "NDArray[np.bool_]",
         schedule_values[sun_up_hours] >= 0.1,
@@ -111,12 +129,17 @@ def sun_down_hours(
 ) -> int:
     """Return occupied hours not represented in sun-up result matrices.
 
+    计算矩阵里没有对应列的使用小时数.
+
     Args:
         schedule_values: Schedule values for all 8760 hours.
+            全年 8760 小时的时间表数值.
         sun_up_hours: Sun-up hour indices represented by result columns.
+            结果的每一列对应全年第几小时.
 
     Returns:
         Number of occupied hours outside the sun-up hours.
+        没有阳光的使用小时数.
     """
     total_occupied = int(np.count_nonzero(schedule_values >= 0.1))
     sun_up_occupied = int(
@@ -136,12 +159,17 @@ def filter_schedule(
 ) -> "NDArray[np.float32]":
     """Filter an annual daylight matrix to occupied sun-up columns.
 
+    只保留全年采光矩阵里属于使用时间的列.
+
     Args:
         daylight_ill: Illuminance matrix ordered as sensors by sun-up hours.
+            照度矩阵, 行为传感器, 列为有阳光的小时.
         occupied_sun_up_mask: Boolean mask aligned to matrix columns.
+            和矩阵的列一一对应的布尔数组.
 
     Returns:
         Illuminance matrix containing only occupied sun-up columns.
+        只包含使用时间的照度矩阵.
     """
     if daylight_ill.ndim != 2:
         raise ValueError(

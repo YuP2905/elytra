@@ -1,3 +1,8 @@
+"""Read the result files of EnergyPlus.
+
+读取 EnergyPlus 的结果文件.
+"""
+
 from __future__ import annotations
 from typing import (
     Dict,
@@ -59,13 +64,18 @@ def load_custom_result(
 ) -> "EnergyOutputResult":
     """Load custom EnergyPlus time-series outputs from an SQL file.
 
+    从 SQL 文件读取指定的 EnergyPlus 输出.
+
     Args:
         sql_path: EnergyPlus SQL result file.
+            EnergyPlus 的 SQL 结果文件.
         output_names: EnergyPlus output variable names to request.
+            要读取的 EnergyPlus 输出变量名称.
 
     Returns:
         Float32 array for scalar values, or Ladybug data collections for
         time-series values.
+        单个数值返回 float32 数组, 时间序列返回 Ladybug 数据集合.
     """
     sql_obj = SQLiteResult(str(Path(sql_path)))
     res = cast(
@@ -82,13 +92,19 @@ def load_result_dictionary(
 ) -> Tuple[str, ...]:
     """Read requestable EnergyPlus output names from an RDD file.
 
+    从 RDD 文件读取可以请求的 EnergyPlus 输出名称.
+
     Args:
         rdd_path: EnergyPlus RDD result dictionary file.
+            EnergyPlus 的 RDD 文件, 列出所有可用的输出.
         keywords: Optional keywords used to filter output names.
+            可选, 用于筛选输出名称的关键词.
         join_words: Whether each keyword string should be treated as a phrase.
+            是否把每个关键词当作完整的短语匹配.
 
     Returns:
         EnergyPlus output names that can be used by custom simulation output.
+        可以用于 ``custom_simulation_output`` 的 EnergyPlus 输出名称.
     """
     rdd = RDD(str(Path(rdd_path)))
     raw_output_names = rdd.output_names
@@ -120,12 +136,17 @@ def load_tabular_data(
 ) -> "TabularDataResult":
     """Load a Summary Report table from an EnergyPlus SQL file.
 
+    从 EnergyPlus 的 SQL 文件读取一张汇总报告表格.
+
     Args:
         sql_path: EnergyPlus SQL result file.
+            EnergyPlus 的 SQL 结果文件.
         table_name: Summary Report table name.
+            汇总报告里的表格名称.
 
     Returns:
         Table values, row names, and column names.
+        表格数值, 行名和列名.
     """
     sql_obj = SQLiteResult(str(Path(sql_path)))
     results = cast(
@@ -153,13 +174,18 @@ def load_hvac_sizing(
 ) -> "HVACSizingResult":
     """Load zone peak loads and HVAC component sizing results from SQL.
 
+    从 SQL 文件读取热区峰值负荷和 HVAC 设备容量.
+
     Args:
         sql_path: EnergyPlus SQL result file.
+            EnergyPlus 的 SQL 结果文件.
         component_type: Optional HVAC component type used to filter components.
+            可选, 只读取这种类型的 HVAC 设备.
 
     Returns:
         Zone peak cooling and heating loads, component types, component
         property names, and component sizing values.
+        热区的制冷和采暖峰值负荷, 设备类型, 设备属性名称和设备容量.
     """
     sql_obj = SQLiteResult(str(Path(sql_path)))
     zone_cooling_sizes = sql_obj.zone_cooling_sizes
@@ -216,11 +242,15 @@ def load_zone_sizing(
 ) -> "ZoneSizingResult":
     """Load zone sizing design-day cooling and heating load collections.
 
+    读取热区在设计日的制冷和采暖负荷.
+
     Args:
         zsz_path: EnergyPlus zone sizing CSV file.
+            EnergyPlus 的热区 sizing CSV 文件.
 
     Returns:
         Cooling load collections and heating load collections.
+        制冷负荷和采暖负荷的数据集合.
     """
     zsz = ZSZ(str(Path(zsz_path)))
     return (
@@ -244,12 +274,16 @@ def format_sql_result(
 ) -> "EnergyOutputResult":
     """Format a Honeybee SQL query result.
 
+    转换从 SQL 文件查询到的结果.
+
     Args:
         res: Raw SQL query result values from Ladybug SQL.
+            Ladybug 从 SQL 文件查询到的原始结果.
 
     Returns:
         Float32 array for scalar values, or Ladybug data collections for
         time-series values.
+        单个数值返回 float32 数组, 时间序列返回 Ladybug 数据集合.
     """
     if not res:
         return np.asarray(
@@ -282,8 +316,13 @@ def _separate_service_hot_water(
     official Grasshopper component "HB Read Room Energy Result", their energy use
     replaces the heat that the rooms take from the hot water.
 
+    把生活热水的热水器从采暖移到热水. EnergyPlus 输出的热水器能耗和房间采暖同名.
+    和官方 Grasshopper 组件 "HB Read Room Energy Result" 相同,
+    用热水器的能耗代替房间所用热水的热量.
+
     Args:
         results: Room results, changed in place.
+            房间结果, 直接修改原对象.
 
     Returns:
         None.
@@ -291,6 +330,7 @@ def _separate_service_hot_water(
     heating = results.get(EnergyResultName.HEATING)
     # shortcut: annual values have no equipment name, so the water heaters stay
     # in heating; use monthly or finer results to separate them.
+    # 全年结果没有设备名称, 所以热水器仍算在采暖里. 用逐月或更细的结果才能分开.
     if not isinstance(heating, list):
         return
 
@@ -302,6 +342,7 @@ def _separate_service_hot_water(
             data.header.metadata,
         )
         # Honeybee names all equipment of service hot water like this.
+        # Honeybee 给生活热水的所有设备都加上这个前缀.
         is_water_heater = metadata.get("System", "").startswith("SHW ")
         (water_heaters if is_water_heater else space_heating).append(data)
 
@@ -321,14 +362,20 @@ def load_energy_sql_room_results(
 ) -> "EnergyResultMap":
     """Load room-level energy use results from an EnergyPlus SQL file.
 
+    从 EnergyPlus 的 SQL 文件读取各房间的能耗结果.
+
     Args:
         sql_path: EnergyPlus SQL result file.
+            EnergyPlus 的 SQL 结果文件.
         is_processing_print: Whether to print missing output messages.
+            缺少某项输出时是否显示日志.
 
     Returns:
         Energy result names mapped to numeric arrays or Ladybug data
         collections. ``hot_water`` is the energy use of the water heaters. Without
         them, it is the heat of the hot water that the rooms use.
+        以能耗名称为键, 值为数组或 Ladybug 数据集合. ``hot_water`` 是热水器的能耗,
+        没有热水器时是房间所用热水的热量.
     """
     sql_path = Path(sql_path)
 
@@ -355,6 +402,8 @@ def load_energy_sql_room_results(
     ):
         # r_name: result name
         # o_name: output name
+        # r_name: 结果名称
+        # o_name: 输出名称
         try:
             res = cast(
                 "SqlResultList",
@@ -386,12 +435,17 @@ def _subtract_sql_result_item(
 ) -> "SqlResultItem":
     """Subtract matching scalar or collection SQL result values.
 
+    计算一项得热减去对应的失热.
+
     Args:
         gain: Window gain result item.
+            一项窗户得热结果.
         loss: Window loss result item.
+            一项窗户失热结果.
 
     Returns:
         Energy flow item computed as gain minus loss.
+        热流, 即得热减去失热.
     """
     if isinstance(gain, float) and isinstance(loss, float):
         return gain - loss
@@ -399,6 +453,7 @@ def _subtract_sql_result_item(
     if isinstance(gain, BaseCollection) and isinstance(loss, BaseCollection):
         flow = gain - loss
         # The label comes from the gain, but this is gain minus loss.
+        # 标签来自得热, 但这里是得热减去失热.
         metadata = cast(
             Dict[str, str],
             flow.header.metadata,
@@ -417,12 +472,17 @@ def load_energy_sql_faces_results(
 ) -> "FaceResultMap":
     """Load face temperature and energy-flow results from an SQL file.
 
+    从 SQL 文件读取各个面的温度和热流结果.
+
     Args:
         sql_path: EnergyPlus SQL result file.
+            EnergyPlus 的 SQL 结果文件.
         is_processing_print: Whether to print missing output messages.
+            缺少某项输出时是否显示日志.
 
     Returns:
         Face result names mapped to numeric arrays or Ladybug data collections.
+        以面的结果名称为键, 值为数组或 Ladybug 数据集合.
     """
     sql_path = Path(sql_path)
 
@@ -491,6 +551,8 @@ def load_energy_sql_faces_results(
         )
         return results
 
+    # Each window has one gain and one loss.
+    # 每扇窗户有一项得热和一项失热.
     window_energy_flow: "SqlResultList" = []
 
     if len(window_gain) == len(window_loss):
@@ -525,13 +587,18 @@ def load_energy_sql_comfort_results(
 ) -> "ComfortResultMap":
     """Load zone comfort results from an EnergyPlus SQL file.
 
+    从 EnergyPlus 的 SQL 文件读取热区的舒适度结果.
+
     Args:
         sql_path: EnergyPlus SQL result file.
+            EnergyPlus 的 SQL 结果文件.
         is_processing_print: Whether to print missing output messages.
+            缺少某项输出时是否显示日志.
 
     Returns:
         Comfort result names mapped to numeric arrays or Ladybug data
         collections.
+        以舒适度结果名称为键, 值为数组或 Ladybug 数据集合.
     """
     sql_path = Path(sql_path)
 
@@ -578,11 +645,15 @@ def load_eui(
 ) -> "EUIResult":
     """Load Energy Use Intensity summary values from an SQL file.
 
+    从 SQL 文件读取单位面积能耗 (EUI) 的汇总结果.
+
     Args:
         sql_path: EnergyPlus SQL result file.
+            EnergyPlus 的 SQL 结果文件.
 
     Returns:
         EUI summary values including floor areas, total energy, and end uses.
+        EUI 汇总结果, 包含建筑面积, 总能耗和分项能耗.
     """
 
     sql_path = Path(sql_path)

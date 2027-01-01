@@ -1,3 +1,8 @@
+"""Read the result files of the recipes.
+
+读取 recipe 的结果文件.
+"""
+
 from __future__ import annotations
 
 from .annual import (

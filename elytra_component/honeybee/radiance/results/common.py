@@ -1,3 +1,8 @@
+"""Readers that the results of all recipes share.
+
+所有 recipe 结果共用的读取函数.
+"""
+
 from __future__ import annotations
 
 import json
@@ -26,10 +31,15 @@ def check_sensor_count(
 ) -> None:
     """Validate that a result array has the expected sensor count.
 
+    检查结果的数量是否等于传感器数量.
+
     Args:
         array: Result values loaded from a Radiance result file.
+            从 Radiance 结果文件读取的数值.
         sensor_count: Expected number of sensors.
+            应有的传感器数量.
         source: Source file used in the validation error.
+            报错时显示的来源文件.
 
     Returns:
         None.
@@ -45,11 +55,15 @@ def load_res(
 ) -> "NDArray[np.float32]":
     """Load one Radiance ``.res`` file as a one-dimensional float array.
 
+    把一个 Radiance ``.res`` 文件读成一维数组.
+
     Args:
         res_file: Radiance result file.
+            Radiance 结果文件.
 
     Returns:
         One-dimensional float32 result array.
+        一维 float32 数组.
     """
     res_path = Path(res_file)
     if not res_path.is_file() or res_path.suffix.lower() != ".res":
@@ -61,6 +75,8 @@ def load_res(
         res_path,
         dtype=np.float32,
     )
+    # For a single value, loadtxt returns an array without a dimension.
+    # 只有一个数值时, loadtxt 返回的数组没有维度.
     return cast(
         "NDArray[np.float32]",
         np.atleast_1d(values).astype(
@@ -75,11 +91,15 @@ def grid_infos(
 ) -> List["SensorGridInfo"]:
     """Read sensor grid metadata from a Radiance result folder.
 
+    读取 Radiance 结果文件夹里的传感器网格信息.
+
     Args:
         result_folder: Folder containing ``grids_info.json``.
+            包含 ``grids_info.json`` 的文件夹.
 
     Returns:
         Sensor grid metadata records.
+        所有传感器网格的信息.
     """
     grids_info_file = result_folder / "grids_info.json"
     if not grids_info_file.is_file():
@@ -103,11 +123,15 @@ def grid_identifier(
 ) -> str:
     """Return the sensor grid identifier used by result files.
 
+    返回结果文件名使用的传感器网格标识.
+
     Args:
         grid_info: One sensor grid metadata record.
+            一个传感器网格的信息.
 
     Returns:
         ``full_id`` when available, otherwise ``identifier``.
+        有 ``full_id`` 时为 ``full_id``, 否则为 ``identifier``.
     """
     if "full_id" in grid_info:
         return grid_info["full_id"]
@@ -123,11 +147,15 @@ def grid_count(
 ) -> int:
     """Return the sensor count for one sensor grid.
 
+    返回一个传感器网格的传感器数量.
+
     Args:
         grid_info: One sensor grid metadata record.
+            一个传感器网格的信息.
 
     Returns:
         Number of sensors in the grid.
+        传感器数量.
     """
     if "count" not in grid_info:
         raise KeyError(
@@ -143,13 +171,19 @@ def load_grid_res(
 ) -> "NDArray[np.float32]":
     """Load one sensor grid block from a Radiance ``.res`` file.
 
+    从 Radiance ``.res`` 文件读取一个传感器网格的数值.
+
     Args:
         res_file: Radiance result file.
+            Radiance 结果文件.
         sensor_count: Number of rows to load.
+            要读取的行数.
         start_line: First row for this grid in the result file.
+            这个网格在结果文件里的起始行.
 
     Returns:
         One-dimensional sensor result values.
+        每个传感器的结果, 一维数组.
     """
     values = np.loadtxt(
         res_file,
@@ -178,11 +212,15 @@ def read_res_folder(
 ) -> Dict[str, "NDArray[np.float32]"]:
     """Read one Radiance result folder keyed by sensor grid identifier.
 
+    读取一个 Radiance 结果文件夹, 以传感器网格标识为键.
+
     Args:
         result_folder: Folder containing ``.res`` files and ``grids_info.json``.
+            包含 ``.res`` 文件和 ``grids_info.json`` 的文件夹.
 
     Returns:
         Sensor grid identifiers mapped to one-dimensional result arrays.
+        以传感器网格标识为键, 值为一维结果数组.
     """
     folder = Path(result_folder)
     if not folder.is_dir():

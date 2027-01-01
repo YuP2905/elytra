@@ -1,3 +1,8 @@
+"""Download and create weather files.
+
+下载和生成天气文件.
+"""
+
 from __future__ import annotations
 
 from .weather import (

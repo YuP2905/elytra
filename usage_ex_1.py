@@ -26,7 +26,8 @@ RD_OUTPUT = Path("./outputs/usage_ex_1/radiance")
 
 
 if __name__ == "__main__":
-    logger.setLevel("INFO")  # Hides the details that the engines print.
+    # Hides the details that the engines print.
+    logger.setLevel("INFO")
 
     # Energy simulation with OpenStudio and EnergyPlus
     # silent=False shows the messages of the engine above the progress bar.

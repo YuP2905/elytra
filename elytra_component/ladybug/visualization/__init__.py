@@ -1,3 +1,8 @@
+"""Names of the Ladybug color sets.
+
+Ladybug 配色的名称.
+"""
+
 from __future__ import annotations
 
 from .config import (

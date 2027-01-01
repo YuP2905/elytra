@@ -1,3 +1,8 @@
+"""Time, sun, weather, and data collections of Ladybug.
+
+Ladybug 的时间, 太阳, 天气和数据集合.
+"""
+
 from __future__ import annotations
 
 from .collection import (

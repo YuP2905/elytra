@@ -42,6 +42,7 @@ from ladybug.wea import Wea
 from lbt_recipes.recipe import Recipe
 from lbt_recipes.settings import RecipeSettings
 from lbt_recipes.version import check_radiance_date
+from pollination_handlers.inputs.helper import write_sch_values_to_csv
 from tqdm import tqdm
 
 from ...core.config import recipe_environment
@@ -54,6 +55,7 @@ from ..config import (
     DEFAULT_DAYLIGHT_FACTOR_RADIANCE_PARAMETERS,
     DEFAULT_POINT_IN_TIME_GRID_RADIANCE_PARAMETERS,
 )
+from ..schedule import schedule_array
 
 # Upstream prefers the queenbee of the Ladybug Tools installation, which runs the
 # recipes with other package versions than this environment.
@@ -130,32 +132,6 @@ def _recipe_progress() -> Callable[["tqdm[NoReturn]", str], Tuple[int, str]]:
     return read_line
 
 
-def _recipe_output_path(
-    recipe: Recipe,
-    output_name: str,
-    project_folder: Path,
-) -> Path:
-    """Return an output path from an lbt-recipes recipe run.
-
-    Args:
-        recipe: Completed lbt-recipes recipe.
-        output_name: Recipe output name.
-        project_folder: Recipe project folder.
-
-    Returns:
-        Output path resolved by the recipe.
-    """
-    return Path(
-        cast(
-            str,
-            recipe.output_value_by_name(
-                output_name,
-                str(project_folder),
-            )
-        )
-    )
-
-
 def _npy_files(
     folder: Path,
 ) -> List[Path]:
@@ -230,9 +206,10 @@ def _run_recipe(
     simulation_folder = _simulation_folder(recipe, project_folder)
     if simulation_folder.is_dir() and not settings.reload_old:
         rmtree(simulation_folder)
-    project_folder.mkdir(parents=True, exist_ok=True)
+    simulation_folder.mkdir(parents=True, exist_ok=True)
+    _write_data_inputs(recipe, simulation_folder)
     inputs_file = recipe.write_inputs_json(
-        str(project_folder),
+        str(simulation_folder),
         cpu_count=workers,
     )
 
@@ -243,7 +220,7 @@ def _run_recipe(
             "local",
             "run",
             recipe.path,
-            str(project_folder),
+            str(simulation_folder),
             "-i",
             inputs_file,
             "--workers",
@@ -252,15 +229,16 @@ def _run_recipe(
             f"PATH={radiance_folders.radbin_path}",
             "--env",
             f"RAYPATH={radiance_folders.radlib_path}",
+            # The simulation runs in the folder of its inputs, not in a subfolder.
             "--name",
-            simulation_folder.name,
+            ".",
             *(
-                ["--debug", settings.debug_folder]
+                ["--debug", str(Path(settings.debug_folder).absolute())]
                 if settings.debug_folder is not None
                 else []
             ),
         ],
-        project_folder,
+        simulation_folder,
         None,
         _recipe_progress(),
         total=_step_count(Path(cast(str, recipe.path))),
@@ -272,7 +250,7 @@ def _run_recipe(
     )
     if failure is not None:
         raise RuntimeError(
-            f"Radiance recipe '{name}' failed in '{project_folder}':\n{failure}"
+            f"Radiance recipe '{name}' failed in '{simulation_folder}':\n{failure}"
         )
     return project_folder
 
@@ -320,6 +298,51 @@ def _recipe_wea_value(
     return str(wea_path)
 
 
+def _write_data_inputs(
+    recipe: Recipe,
+    simulation_folder: Path,
+) -> None:
+    """Write the weather and the schedule of a recipe into its simulation folder.
+
+    Upstream first writes them into the temp folder, where different data get the
+    same file name. Of two recipes that start at the same time, one could then use
+    the data of the other.
+
+    Args:
+        recipe: Recipe with all required input values assigned.
+        simulation_folder: Simulation folder inside the recipe project folder.
+
+    Returns:
+        None.
+    """
+    for recipe_input in recipe.inputs:
+        value = cast(
+            Union[Wea, "SimulationScheduleInput", None],
+            recipe_input.value,
+        )
+        if isinstance(value, str) and value.lower().endswith(".epw"):
+            value = Wea.from_epw_file(value)
+
+        if isinstance(value, Wea):
+            wea_file = simulation_folder / "weather.wea"
+            # As upstream, leave out special characters in the name of the city.
+            wea_file.write_text(
+                value.to_file_string(),
+                encoding="ascii",
+                errors="ignore",
+            )
+            recipe_input.value = str(wea_file)
+        elif (
+            recipe_input.name == "schedule"
+            and value is not None
+            and not (isinstance(value, str) and Path(value).is_file())
+        ):
+            recipe_input.value = write_sch_values_to_csv(
+                str(simulation_folder / "schedule.csv"),
+                schedule_array(value),
+            )
+
+
 def _annual_groups(
     results_folder: Path,
 ) -> Dict[str, "AnnualGroupResult"]:
@@ -338,8 +361,6 @@ def _annual_groups(
 
         group_folder = total_dir.parent
         direct_dir = group_folder / "direct"
-        if not direct_dir.is_dir():
-            continue
 
         light_path = group_folder.parent.name
         identifier = group_folder.name
@@ -351,6 +372,7 @@ def _annual_groups(
             "total_dir": total_dir,
             "direct_dir": direct_dir,
             "total_npy": _npy_files(total_dir),
+            # Only the enhanced recipe writes them.
             "direct_npy": _npy_files(direct_dir),
         }
 
@@ -389,7 +411,8 @@ def run_annual(
         schedule: Occupancy schedule input accepted by lbt-recipes.
         grid_filter: Sensor grid filter.
         radiance_parameters: Radiance command parameters.
-        enhanced: Use the enhanced annual daylight recipe.
+        enhanced: Use the enhanced annual daylight recipe. The other one does not
+            return the direct sunlight, which ASE needs.
         folder: Output folder. The results are in its subfolder with the name of
             the recipe. Defaults to ``<simulation folder>/<HBJSON name>``.
         radiance_check: Run Radiance dependency checks.
@@ -406,6 +429,8 @@ def run_annual(
             f"HBJSON file '{hbjson_file}' does not exist or is not a valid HBJSON file."
         )
     wea_value = _recipe_wea_value(wea)
+    if isinstance(wea_value, Wea) and wea_value.timestep != 1:
+        raise ValueError("Annual daylight needs a WEA with one value per hour.")
 
     recipe = Recipe(
         "annual-daylight-enhanced"
@@ -460,28 +485,14 @@ def run_annual(
         project_folder,
     )
 
-    try:
-        results_folder = _recipe_output_path(
-            recipe,
-            "results",
-            project_folder,
-        )
-        metrics_folder = _recipe_output_path(
-            recipe,
-            "metrics",
-            project_folder,
-        )
-        return {
-            "project_folder": project_folder,
-            "simulation_folder": simulation_folder,
-            "results": results_folder,
-            "metrics": metrics_folder,
-            "aperture_groups": _annual_groups(results_folder),
-        }
-    except Exception as e:
-        raise RuntimeError(
-            recipe.failure_message(str(project_folder))
-        ) from e
+    results_folder = simulation_folder / "results"
+    return {
+        "project_folder": project_folder,
+        "simulation_folder": simulation_folder,
+        "results": results_folder,
+        "metrics": simulation_folder / "metrics",
+        "aperture_groups": _annual_groups(results_folder),
+    }
 
 
 def run_pit_grid(
@@ -557,35 +568,29 @@ def run_pit_grid(
         project_folder,
     )
 
-    try:
-        results_folders = [
-            simulation_folder / "results" / "pit",
-        ]
-        grids_info = [
-            results_folder / "grids_info.json"
-            for results_folder in results_folders
-        ]
-        result_files: Dict[str, Path] = {}
-        for results_folder in results_folders:
-            results_folder = cast(Path, results_folder)
-            result_files.update(_res_files(results_folder))
+    results_folders = [
+        simulation_folder / "results" / "pit",
+    ]
+    grids_info = [
+        results_folder / "grids_info.json"
+        for results_folder in results_folders
+    ]
+    result_files: Dict[str, Path] = {}
+    for results_folder in results_folders:
+        result_files.update(_res_files(results_folder))
 
-        if len(result_files) == 0:
-            raise RuntimeError(
-                "No point-in-time result files were found."
-            )
-
-        return {
-            "project_folder": project_folder,
-            "simulation_folder": simulation_folder,
-            "results": results_folders,
-            "grids_info": grids_info,
-            "result_files": result_files,
-        }
-    except Exception as e:
+    if len(result_files) == 0:
         raise RuntimeError(
-            recipe.failure_message(str(project_folder))
-        ) from e
+            f"No point-in-time result files were found in {simulation_folder}."
+        )
+
+    return {
+        "project_folder": project_folder,
+        "simulation_folder": simulation_folder,
+        "results": results_folders,
+        "grids_info": grids_info,
+        "result_files": result_files,
+    }
 
 
 def run_daylight_factor(
@@ -645,23 +650,15 @@ def run_daylight_factor(
         leave=leave,
     )
 
-    try:
-        return {
-            "project_folder": project_folder,
-            "simulation_folder": _simulation_folder(
-                recipe,
-                project_folder,
-            ),
-            "results": _recipe_output_path(
-                recipe,
-                "results",
-                project_folder,
-            ),
-        }
-    except Exception as e:
-        raise RuntimeError(
-            recipe.failure_message(str(project_folder))
-        ) from e
+    simulation_folder = _simulation_folder(
+        recipe,
+        project_folder,
+    )
+    return {
+        "project_folder": project_folder,
+        "simulation_folder": simulation_folder,
+        "results": simulation_folder / "results",
+    }
 
 
 def run_annual_irradiance(
@@ -748,43 +745,21 @@ def run_annual_irradiance(
         leave=leave,
     )
 
-    try:
-        return {
-            "project_folder": project_folder,
-            "simulation_folder": _simulation_folder(
-                recipe,
-                project_folder,
-            ),
-            "results": _recipe_output_path(
-                recipe,
-                "results",
-                project_folder,
-            ),
-            "results_direct": _recipe_output_path(
-                recipe,
-                "results-direct",
-                project_folder,
-            ),
-            "average_irradiance": _recipe_output_path(
-                recipe,
-                "average-irradiance",
-                project_folder,
-            ),
-            "peak_irradiance": _recipe_output_path(
-                recipe,
-                "peak-irradiance",
-                project_folder,
-            ),
-            "cumulative_radiation": _recipe_output_path(
-                recipe,
-                "cumulative-radiation",
-                project_folder,
-            ),
-        }
-    except Exception as e:
-        raise RuntimeError(
-            recipe.failure_message(str(project_folder))
-        ) from e
+    simulation_folder = _simulation_folder(
+        recipe,
+        project_folder,
+    )
+    return {
+        "project_folder": project_folder,
+        "simulation_folder": simulation_folder,
+        "results": simulation_folder / "results" / "total",
+        "results_direct": simulation_folder / "results" / "direct",
+        "average_irradiance": simulation_folder / "metrics" / "average_irradiance",
+        "peak_irradiance": simulation_folder / "metrics" / "peak_irradiance",
+        "cumulative_radiation": (
+            simulation_folder / "metrics" / "cumulative_radiation"
+        ),
+    }
 
 
 def run_cumulative_radiation(
@@ -870,28 +845,18 @@ def run_cumulative_radiation(
         leave=leave,
     )
 
-    try:
-        return {
-            "project_folder": project_folder,
-            "simulation_folder": _simulation_folder(
-                recipe,
-                project_folder,
-            ),
-            "average_irradiance": _recipe_output_path(
-                recipe,
-                "average-irradiance",
-                project_folder,
-            ),
-            "cumulative_radiation": _recipe_output_path(
-                recipe,
-                "cumulative-radiation",
-                project_folder,
-            ),
-        }
-    except Exception as e:
-        raise RuntimeError(
-            recipe.failure_message(str(project_folder))
-        ) from e
+    simulation_folder = _simulation_folder(
+        recipe,
+        project_folder,
+    )
+    return {
+        "project_folder": project_folder,
+        "simulation_folder": simulation_folder,
+        "average_irradiance": simulation_folder / "results" / "average_irradiance",
+        "cumulative_radiation": (
+            simulation_folder / "results" / "cumulative_radiation"
+        ),
+    }
 
 
 def run_direct_sun_hours(
@@ -965,25 +930,13 @@ def run_direct_sun_hours(
         leave=leave,
     )
 
-    try:
-        return {
-            "project_folder": project_folder,
-            "simulation_folder": _simulation_folder(
-                recipe,
-                project_folder,
-            ),
-            "direct_sun_hours": _recipe_output_path(
-                recipe,
-                "direct-sun-hours",
-                project_folder,
-            ),
-            "cumulative_sun_hours": _recipe_output_path(
-                recipe,
-                "cumulative-sun-hours",
-                project_folder,
-            ),
-        }
-    except Exception as e:
-        raise RuntimeError(
-            recipe.failure_message(str(project_folder))
-        ) from e
+    simulation_folder = _simulation_folder(
+        recipe,
+        project_folder,
+    )
+    return {
+        "project_folder": project_folder,
+        "simulation_folder": simulation_folder,
+        "direct_sun_hours": simulation_folder / "results" / "direct_sun_hours",
+        "cumulative_sun_hours": simulation_folder / "results" / "cumulative",
+    }

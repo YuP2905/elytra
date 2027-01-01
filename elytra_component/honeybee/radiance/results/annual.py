@@ -75,7 +75,8 @@ def read_annual_group(
         grids_info_folder: Folder containing ``grids_info.json``.
 
     Returns:
-        Total and direct illuminance matrices keyed by sensor grid identifier.
+        Total and direct illuminance matrices keyed by sensor grid identifier. The
+        direct ones are empty if the recipe was not the enhanced one.
     """
     grid_info_values = grid_infos(Path(grids_info_folder))
     return {
@@ -86,7 +87,7 @@ def read_annual_group(
         "direct": read_npy_folder(
             aperture_group["direct_dir"],
             grid_info_values,
-        ),
+        ) if len(aperture_group["direct_npy"]) > 0 else {},
     }
 
 

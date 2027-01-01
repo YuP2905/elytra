@@ -163,67 +163,11 @@ class EnergyResultName(StrEnum):
     NAT_VENT_GAIN = "nat_vent_gain"
     NAT_VENT_LOSS = "nat_vent_loss"
 
-type CoolingExtraOutputName = Literal[
-    "Cooling Coil Electricity Energy",
-    "Chiller Electricity Energy",
-    "Zone VRF Air Terminal Cooling Electricity Energy",
-    "VRF Heat Pump Cooling Electricity Energy",
-    "Chiller Heater System Cooling Electricity Energy",
-    "District Cooling Water Energy",
-    "Evaporative Cooler Electricity Energy",
-]
-
-type HeatingExtraOutputName = Literal[
-    "Boiler NaturalGas Energy",
-    "Heating Coil Total Heating Energy",
-    "Heating Coil NaturalGas Energy",
-    "Heating Coil Electricity Energy",
-    "Humidifier Electricity Energy",
-    "Zone VRF Air Terminal Heating Electricity Energy",
-    "VRF Heat Pump Heating Electricity Energy",
-    "VRF Heat Pump Defrost Electricity Energy",
-    "Chiller Heater System Heating Electricity Energy",
-    "District Heating Water Energy",
-    "Baseboard Electricity Energy",
-    "Hot_Water_Loop_Central_Air_Source_Heat_Pump Electricity Consumption",
-    "Boiler Electricity Energy",
-    "Water Heater NaturalGas Energy",
-    "Water Heater Electricity Energy",
-    "Cooling Coil Water Heating Electricity Energy",
-]
-type HotWaterExtraOutputName = Literal[
-    "Water Use Equipment Heating Energy",
-]
-type FanElectricExtraOutputName = Literal[
-    "Zone Ventilation Fan Electricity Energy",
-    "Fan Electricity Energy",
-    "Cooling Tower Fan Electricity Energy",
-]
-type PumpElectricExtraOutputName = Literal[
-    "Pump Electricity Energy",
-]
-
 
 class FaceResultName(StrEnum):
     FACE_INDOOR_TEMP = "face_indoor_temp"
     FACE_OUTDOOR_TEMP = "face_outdoor_temp"
     FACE_ENERGY_FLOW = "face_energy_flow"
-
-type FaceIndoorTempOutputName = Literal[
-    "Surface Inside Face Temperature",
-]
-type FaceOutdoorTempOutputName = Literal[
-    "Surface Outside Face Temperature",
-]
-type OpaqueEnergyFlowOutputName = Literal[
-    "Surface Inside Face Conduction Heat Transfer Energy",
-]
-type WindowLossEnergyOutputName = Literal[
-    "Surface Window Heat Loss Energy",
-]
-type WindowGainEnergyOutputName = Literal[
-    "Surface Window Heat Gain Energy",
-]
 
 
 class ComfortResultName(StrEnum):
@@ -233,25 +177,6 @@ class ComfortResultName(StrEnum):
     REL_HUMIDITY = "rel_humidity"
     UNMET_HEAT = "unmet_heat"
     UNMET_COOL = "unmet_cool"
-
-type ZoneOperativeTemperatureOutputName = Literal[
-    "Zone Operative Temperature",
-]
-type ZoneMeanAirTemperatureOutputName = Literal[
-    "Zone Mean Air Temperature",
-]
-type ZoneMeanRadiantTemperatureOutputName = Literal[
-    "Zone Mean Radiant Temperature",
-]
-type ZoneAirRelativeHumidityOutputName = Literal[
-    "Zone Air Relative Humidity",
-]
-type ZoneHeatingSetpointNotMetOutputName = Literal[
-    "Zone Heating Setpoint Not Met Time",
-]
-type ZoneCoolingSetpointNotMetOutputName = Literal[
-    "Zone Cooling Setpoint Not Met Time",
-]
 
 
 type EnergyDataCollection = Union[

@@ -216,7 +216,7 @@ daylight = run_pit_grid(hbjson_file, sky, folder="outputs/radiance")
 
 A new run replaces its own previous results and leaves other files in the folder alone.
 
-Without `folder`, the results of an HBJSON model are written to the default simulation folder, in a subfolder named after the model. The results of an IDF or OSM file are written next to this file. To change the default simulation folder:
+Without `folder`, the results of an HBJSON model are written to the default simulation folder, in a subfolder named after the model. The results of an IDF or OSM file are written next to this file. EnergyPlus simulates a copy of the IDF file with the name `in.idf`, so your own file is not changed. To change the default simulation folder:
 
 ```python
 configure_runtime(simulation_folder=r"D:\path\to\simulations")
@@ -298,7 +298,7 @@ logger.setLevel("WARNING")  # Only shows problems and the progress bars.
 
 [usage_ex_3.py](usage_ex_3.py) runs several Energy simulations, one after another or at the same time. Give each of them its own `folder`.
 
-Run Radiance simulations only one after another. Each of them already uses all processor cores, and two recipes that run at the same time can disturb each other.
+Radiance simulations can also run at the same time, each with its own `folder`. Each of them already uses all processor cores, so this saves time only for small models.
 
 ## Mode 3: Read Existing Simulation Results Only
 

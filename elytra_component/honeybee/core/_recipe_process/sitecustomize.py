@@ -32,6 +32,12 @@ elif _PROGRAM == "run.py":
     from multiprocessing import Process
 
     from luigi.worker import TaskProcess
+    import queenbee_local
+
+    # A recipe takes port 8082 for a moment to see whether a luigi server uses it.
+    # Another recipe that starts in this moment would then wait for a server that
+    # does not exist, and fail.
+    queenbee_local.local_scheduler = lambda: True
 
     def _start(self: TaskProcess) -> None:
         """Start a process only for a step that runs a command.

@@ -42,11 +42,14 @@ from ...logger import logger
 from .config import (
     ENERGY_OUTPUTS,
     FACE_OUTPUTS,
-    OPAQUE_ENERGY_FLOW_OUTPUTS,
-    WINDOW_LOSS_ENERGY_OUTPUTS,
-    WINDOW_GAIN_ENERGY_OUTPUTS,
-    FaceResultName,
+    OPAQUE_ENERGY_FLOW_OUTPUT,
+    WINDOW_LOSS_ENERGY_OUTPUT,
+    WINDOW_GAIN_ENERGY_OUTPUT,
     COMFORT_OUTPUTS,
+)
+from .typing import (
+    EnergyResultName,
+    FaceResultName,
 )
 
 
@@ -270,6 +273,48 @@ def format_sql_result(
         f"Unexpected result type: {type(res[0])}"
     )
 
+def _separate_service_hot_water(
+    results: "EnergyResultMap",
+) -> None:
+    """Move the water heaters of service hot water from heating to hot water.
+
+    EnergyPlus reports them under the same names as space heating. As in the
+    official Grasshopper component "HB Read Room Energy Result", their energy use
+    replaces the heat that the rooms take from the hot water.
+
+    Args:
+        results: Room results, changed in place.
+
+    Returns:
+        None.
+    """
+    heating = results.get(EnergyResultName.HEATING)
+    # shortcut: annual values have no equipment name, so the water heaters stay
+    # in heating; use monthly or finer results to separate them.
+    if not isinstance(heating, list):
+        return
+
+    space_heating: List["EnergyDataCollection"] = []
+    water_heaters: List["EnergyDataCollection"] = []
+    for data in heating:
+        metadata = cast(
+            Dict[str, str],
+            data.header.metadata,
+        )
+        # Honeybee names all equipment of service hot water like this.
+        is_water_heater = metadata.get("System", "").startswith("SHW ")
+        (water_heaters if is_water_heater else space_heating).append(data)
+
+    if not water_heaters:
+        return
+
+    results[EnergyResultName.HOT_WATER] = water_heaters
+    if space_heating:
+        results[EnergyResultName.HEATING] = space_heating
+    else:
+        del results[EnergyResultName.HEATING]
+
+
 def load_energy_sql_room_results(
     sql_path: Union[str, "PathLike[str]"],
     is_processing_print: bool = True,
@@ -282,7 +327,8 @@ def load_energy_sql_room_results(
 
     Returns:
         Energy result names mapped to numeric arrays or Ladybug data
-        collections.
+        collections. ``hot_water`` is the energy use of the water heaters. Without
+        them, it is the heat of the hot water that the rooms use.
     """
     sql_path = Path(sql_path)
 
@@ -330,6 +376,7 @@ def load_energy_sql_room_results(
         new_res = format_sql_result(res)
         results[r_name] = new_res
 
+    _separate_service_hot_water(results)
     return results
 
 
@@ -350,10 +397,14 @@ def _subtract_sql_result_item(
         return gain - loss
 
     if isinstance(gain, BaseCollection) and isinstance(loss, BaseCollection):
-        return cast(
-            "SqlResultItem",
-            gain - loss,
+        flow = gain - loss
+        # The label comes from the gain, but this is gain minus loss.
+        metadata = cast(
+            Dict[str, str],
+            flow.header.metadata,
         )
+        metadata["type"] = metadata["type"].replace("Gain ", "")
+        return flow
 
     raise ValueError(
         f"Expected gain/loss to have the same type,"
@@ -419,19 +470,19 @@ def load_energy_sql_faces_results(
         opaque_energy_flow = cast(
             "SqlResultList",
             sql_obj.data_collections_by_output_name(
-                OPAQUE_ENERGY_FLOW_OUTPUTS
+                OPAQUE_ENERGY_FLOW_OUTPUT,
             )
         )
         window_loss = cast(
             "SqlResultList",
             sql_obj.data_collections_by_output_name(
-                WINDOW_LOSS_ENERGY_OUTPUTS,
+                WINDOW_LOSS_ENERGY_OUTPUT,
             )
         )
         window_gain = cast(
             "SqlResultList",
             sql_obj.data_collections_by_output_name(
-                WINDOW_GAIN_ENERGY_OUTPUTS
+                WINDOW_GAIN_ENERGY_OUTPUT,
             )
         )
     except Exception as e:

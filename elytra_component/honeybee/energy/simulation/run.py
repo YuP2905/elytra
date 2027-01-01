@@ -75,6 +75,10 @@ _SIMULATED_DATE = re.compile(r"Simulation at (\d\d/\d\d/\d{4}) for")
 # The result file contains it for every hour: 2, day of the simulation, month, day.
 _RESULT_DATE = re.compile(rb"\n2, *(\d+), *(\d+), *(\d+),")
 
+# Separates the model in an IDF file from the strings that a user adds. The next
+# run replaces everything below it, so that the strings do not pile up.
+_ADDED_TEXT_HEADING = b"\n! Added by elytra-component, the next run replaces it.\n"
+
 
 def _simulated_days(
     idf_file: Path,
@@ -199,6 +203,40 @@ def _result_progress(
         return f"Simulation at {month:02}/{day:02}" if is_next_month else None
 
     return follow
+
+
+def _added_text(
+    add_str: Optional[Sequence[Optional[str]]],
+) -> str:
+    """Join the IDF strings that a user adds to a model.
+
+    Args:
+        add_str: Optional IDF strings. Items that are ``None`` are left out.
+
+    Returns:
+        Text for the end of the IDF file. It can be empty.
+    """
+    return "\n".join(text for text in add_str or () if text is not None)
+
+
+def _write_idf(
+    source: Path,
+    target: Path,
+    add_str: Optional[Sequence[Optional[str]]],
+) -> None:
+    """Write an IDF file with the strings that a user adds.
+
+    Args:
+        source: IDF file. Strings that a previous run added to it are left out.
+        target: File to write. It can be the same file.
+        add_str: Optional IDF strings.
+
+    Returns:
+        None.
+    """
+    model = source.read_bytes().partition(_ADDED_TEXT_HEADING)[0]
+    text = _added_text(add_str)
+    target.write_bytes(model + _ADDED_TEXT_HEADING + text.encode() if text else model)
 
 
 def _run_idf(
@@ -421,7 +459,7 @@ def write_hbjson_2_osm(
     folder: Optional[Union[str, "PathLike[str]"]] = None,
     sim_par: Optional[SimulationParameter] = None,
     measures: Optional[List["Measure"]] = None,
-    add_str: Optional[Sequence[str]] = None,
+    add_str: Optional[Sequence[Optional[str]]] = None,
     *,
     write_sim_param_json: bool = False,
 ) -> "SimulationFiles":
@@ -542,13 +580,6 @@ def write_hbjson_2_osm(
     schedule_dir = output_dir / "schedules"
     schedule_dir.mkdir()
 
-    add_idf_str = (
-        "\n".join(add_str)
-        if add_str is not None and len(add_str) != 0 and add_str[0] is not None
-        else None
-    )
-
-
     osm_file, osw_file, idf_file = cast(
         Tuple[str, str, str],
         to_openstudio_sim_folder(
@@ -559,7 +590,7 @@ def write_hbjson_2_osm(
             schedule_directory = str(schedule_dir),
             enforce_rooms = True,
             additional_measures = measures,
-            strings_to_inject = add_idf_str,
+            strings_to_inject = _added_text(add_str),
         )
     )
 
@@ -669,8 +700,8 @@ def run_energy_simulation(
     }
 
 def run_idf_simulation(
-    idf_path: Path,
-    epw_path: Path,
+    idf_path: Union[str, "PathLike[str]"],
+    epw_path: Union[str, "PathLike[str]"],
     add_str: Optional[Sequence[Optional[str]]] = None,
     silent: bool = False,
     leave: Optional[bool] = None,
@@ -678,46 +709,35 @@ def run_idf_simulation(
 ) -> "RunIDFResult":
     """Run an EnergyPlus IDF file.
 
+    EnergyPlus simulates a copy with the name ``in.idf``, so the IDF file itself
+    stays as it is. Only a file that already is this ``in.idf`` receives the added
+    strings itself, and the next run replaces them.
+
     Args:
         idf_path: IDF file path.
         epw_path: EPW weather file path.
-        add_str: Optional IDF strings appended before simulation.
+        add_str: Optional IDF strings added to the copy.
         silent: Whether to hide the log messages. The progress bar stays.
         leave: Whether the finished progress bar stays. ``None`` removes it only if
             it is inside another progress bar.
-        folder: Optional output folder, which receives a copy of the IDF file.
-            Defaults to the folder of the IDF file, which is then renamed to
-            ``in.idf``.
+        folder: Optional output folder. Defaults to the folder of the IDF file.
 
     Returns:
         Generated SQL, ZSZ, RDD, and HTML result paths.
     """
-    if folder is not None:
-        idf_copy = Path(folder).absolute() / "in.idf"
-        idf_copy.parent.mkdir(parents=True, exist_ok=True)
-        if not (idf_copy.is_file() and idf_copy.samefile(idf_path)):
-            shutil.copy(idf_path, idf_copy)
-        idf_path = idf_copy
+    source = Path(idf_path).absolute()
+    output_folder = Path(folder).absolute() if folder is not None else source.parent
+    output_folder.mkdir(parents=True, exist_ok=True)
+    idf_copy = output_folder / "in.idf"
+    _write_idf(source, idf_copy, add_str)
 
-    add_idf_str = (
-        "\n".join(text for text in add_str if text is not None)
-        if add_str is not None and len(add_str) != 0 and add_str[0] is not None
-        else None
-    )
-
-    if add_idf_str is not None:
-        with idf_path.open("a", encoding="utf-8") as idf_file:
-            idf_file.write("\n")
-            idf_file.write(add_idf_str)
-
-
-    sql, zsz, rdd, html, err = _run_idf(idf_path, epw_path, silent, leave)
+    sql, zsz, rdd, html, err = _run_idf(idf_copy, Path(epw_path), silent, leave)
 
     err = Path(err) if err is not None else None
     _check_sim_err(err)
     if sql is None:
         raise RuntimeError(
-            f"EnergyPlus simulation did not generate an SQL file: {idf_path}"
+            f"EnergyPlus simulation did not generate an SQL file: {idf_copy}"
         )
 
     sql = Path(sql)
@@ -783,16 +803,7 @@ def run_osw_simulation(
             f"OpenStudio workflow did not generate an IDF file: {osw_path}"
         )
 
-    add_idf_str = (
-        "\n".join(text for text in add_str if text is not None)
-        if add_str is not None and len(add_str) != 0 and add_str[0] is not None
-        else None
-    )
-
-    if add_idf_str is not None:
-        with idf_path.open("a", encoding="utf-8") as idf_file:
-            idf_file.write("\n")
-            idf_file.write(add_idf_str)
+    _write_idf(idf_path, idf_path, add_str)
 
     sql, zsz, rdd, html, err = _run_idf(idf_path, epw_path, silent, leave)
 
@@ -886,16 +897,7 @@ def run_osm_simulation(
             f"IDF file was not generated: {idf_path}"
         )
 
-    add_idf_str = (
-        "\n".join(text for text in add_str if text is not None)
-        if add_str is not None and len(add_str) != 0 and add_str[0] is not None
-        else None
-    )
-
-    if add_idf_str is not None:
-        with idf_path.open("a", encoding="utf-8") as idf:
-            idf.write("\n")
-            idf.write(add_idf_str)
+    _write_idf(idf_path, idf_path, add_str)
 
     sql, zsz, rdd, html, err = _run_idf(idf_path, epw_path, silent, leave)
 

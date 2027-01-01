@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 from typing import (
@@ -14,11 +15,22 @@ from typing import (
 
 import pytest
 from ladybug.analysisperiod import AnalysisPeriod
+from ladybug.datacollection import HourlyContinuousCollection
 from tqdm import tqdm
 
+from honeybee.model import Model
+from honeybee.room import Room
 from honeybee_energy.config import folders as energy_folders
+from honeybee_energy.hvac.heatcool.vrf import VRF
+from honeybee_energy.lib.programtypes import program_type_by_identifier
+from honeybee_energy.properties.room import RoomEnergyProperties
+from honeybee_energy.result.match import match_faces_to_data
+from honeybee_energy.shw import SHWSystem
 
 from elytra_component.honeybee.energy import (
+    load_energy_sql_comfort_results,
+    load_energy_sql_faces_results,
+    load_energy_sql_room_results,
     load_eui,
     load_measure,
     load_result_dictionary,
@@ -26,10 +38,18 @@ from elytra_component.honeybee.energy import (
     run_idf_simulation,
     run_osm_simulation,
     run_osw_simulation,
+    simulation_output,
     simulation_parameter,
+    sizing_parameter,
     write_hbjson_2_osm,
 )
 from elytra_component.honeybee.energy.simulation import run as energy_run
+from elytra_component.honeybee.energy.typing import (
+    ComfortResultName,
+    EnergyResultName,
+    FaceResultName,
+)
+from elytra_component.ladybug.io import weather_to_ddy
 
 # One week, so that EnergyPlus needs less than a second.
 WEEK = simulation_parameter(
@@ -84,6 +104,67 @@ def test_energy_simulation_writes_runs_and_reads_outputs(
     assert eui["total_floor_area"] > 0.0
     assert eui["eui"] >= 0.0
     assert len(output_names) > 0
+
+
+@pytest.mark.engine
+def test_results_of_a_real_hvac_system_are_read(
+    tmp_path: Path,
+    example_hbjson: Path,
+    example_epw: Path,
+    require_openstudio: None,
+) -> None:
+    model = cast(Model, Model.from_hbjson(str(example_hbjson)))
+    room = cast(Room, model.rooms[0])
+    energy = cast(RoomEnergyProperties, room.properties.energy)
+    energy.program_type = program_type_by_identifier(
+        "2019::HighriseApartment::Apartment"
+    )
+    energy.hvac = VRF("Test VRF")
+    energy.shw = SHWSystem("Test Heater", "Electric_WaterHeater")
+    model_file = tmp_path / "model.hbjson"
+    model_file.write_text(json.dumps(model.to_dict()))
+
+    files = write_hbjson_2_osm(
+        model_file,
+        example_epw,
+        tmp_path,
+        simulation_parameter(
+            output=simulation_output(
+                zone_energy_use=True,
+                system_energy_use=True,
+                comfort_metrics=True,
+                surface_temperature=True,
+                surface_energy_flow=True,
+            ),
+            run_period=AnalysisPeriod(1, 1, 0, 1, 7, 23),
+            timestep=1,
+        ),
+    )
+    sql = run_energy_simulation(files, example_epw)["sql"]
+
+    rooms = load_energy_sql_room_results(sql)
+    summary = load_eui(sql)
+    for name, end_use in (
+        (EnergyResultName.HEATING, "Heating"),
+        (EnergyResultName.COOLING, "Cooling"),
+        (EnergyResultName.FAN_ELECTRIC, "Fans"),
+        (EnergyResultName.HOT_WATER, "Water Systems"),
+    ):
+        energy_use = sum(
+            cast(HourlyContinuousCollection, data).total
+            for data in rooms[name]
+        )
+        expected = summary["end_uses"].get(end_use, 0) * summary["total_floor_area"]
+        # EnergyPlus rounds the summary to 0.01 GJ, which is 2.8 kWh.
+        assert energy_use == pytest.approx(expected, abs=2.8)
+
+    faces = load_energy_sql_faces_results(sql)
+    assert set(faces) == set(FaceResultName)
+    for results in faces.values():
+        # Six faces and one window.
+        assert len(match_faces_to_data(results, room.faces)) == 7
+
+    assert set(load_energy_sql_comfort_results(sql)) == set(ComfortResultName)
 
 
 @pytest.mark.engine
@@ -228,11 +309,56 @@ def test_failed_runs_raise_the_reason(
         tmp_path / "measure",
         WEEK,
         [load_measure(Path(measures_folder) / "view_data")],
-        ["Construction, Broken, NoMaterial;"],
+        [None, "Construction, Broken, NoMaterial;"],
     )
     assert files["osw"] is not None
     with pytest.raises(RuntimeError, match=r"^ +\*\*  Fatal  \*\* Errors occurred"):
         run_energy_simulation(files, example_epw)
+
+
+def test_added_text_belongs_only_to_its_own_run(
+    tmp_path: Path,
+    example_epw: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model = "Version, 25.1;\n! \u00b0C\n"
+    idf_file = tmp_path / "my_model.idf"
+    # Not every program writes UTF-8.
+    idf_file.write_text(model, encoding="latin-1")
+    simulated: List[str] = []
+
+    def fake_run_engine(
+        _name: str,
+        _command: Sequence[str],
+        folder: Path,
+        *_arguments: object,
+        **_options: object,
+    ) -> None:
+        simulated.append((folder / "in.idf").read_text(encoding="latin-1"))
+        (folder / "eplusout.sql").touch()
+
+    monkeypatch.setattr(energy_folders, "_energyplus_path", str(tmp_path))
+    monkeypatch.setattr(energy_run, "run_engine", fake_run_engine)
+    # The second one is the file that the first one simulated.
+    for file in (idf_file, tmp_path / "in.idf"):
+        for texts in (["! One"], [None, "! Two"], None):
+            run_idf_simulation(file, example_epw, texts)
+
+    for first, second, third in (simulated[:3], simulated[3:]):
+        assert first.startswith(model) and first.endswith("! One")
+        assert second == first.replace("! One", "! Two")
+        assert third == model
+    assert idf_file.read_text(encoding="latin-1") == model
+
+
+def test_sizing_accepts_the_file_of_weather_to_ddy(
+    tmp_path: Path,
+    example_epw: Path,
+) -> None:
+    ddy_file = weather_to_ddy(example_epw, folder=tmp_path)
+
+    assert len(sizing_parameter(ddy_file).design_days) == 2
+    assert len(sizing_parameter(str(ddy_file)).design_days) == 2
 
 
 def test_output_folder_keeps_other_files(

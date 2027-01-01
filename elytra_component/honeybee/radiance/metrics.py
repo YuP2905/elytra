@@ -348,7 +348,7 @@ def uniformity(
 
 def daylight_metrics(
     total_ill: "NDArray[np.float32]",
-    direct_ill: "NDArray[np.float32]",
+    direct_ill: Optional["NDArray[np.float32]"],
     sun_up_hours: "NDArray[np.int64]",
     schedule: "ScheduleInput",
     *,
@@ -364,6 +364,7 @@ def daylight_metrics(
     Args:
         total_ill: Total illuminance matrix ordered as sensors by sun-up hours.
         direct_ill: Direct illuminance matrix ordered as sensors by sun-up hours.
+            If it is ``None``, the ASE values are NaN.
         sun_up_hours: Sun-up hour indices represented by matrix columns.
         schedule: Occupancy schedule input.
         da_threshold: DA and cDA illuminance threshold in lux.
@@ -376,7 +377,7 @@ def daylight_metrics(
     Returns:
         Daylight metric values for one sensor grid.
     """
-    if total_ill.shape != direct_ill.shape:
+    if direct_ill is not None and total_ill.shape != direct_ill.shape:
         raise ValueError(
             "Total and direct illuminance matrices must have the same shape. "
             f"Got {total_ill.shape} and {direct_ill.shape}."
@@ -404,10 +405,6 @@ def daylight_metrics(
 
     occupied_total_ill = filter_schedule(
         total_ill,
-        occupied_mask,
-    )
-    occupied_direct_ill = filter_schedule(
-        direct_ill,
         occupied_mask,
     )
 
@@ -439,9 +436,12 @@ def daylight_metrics(
         occupied_hours=occupied_hours,
     )
     ase_values = ase_map(
-        occupied_direct_ill,
+        filter_schedule(
+            direct_ill,
+            occupied_mask,
+        ),
         ase_threshold,
-    )
+    ) if direct_ill is not None else None
 
     return {
         "da": da_values.tolist(),
@@ -449,7 +449,11 @@ def daylight_metrics(
         "udi": udi_values.tolist(),
         "udi_lower": udi_lower_values.tolist(),
         "udi_upper": udi_upper_values.tolist(),
-        "ase_hours": ase_values.tolist(),
+        "ase_hours": (
+            ase_values.tolist()
+            if ase_values is not None
+            else [float("nan")] * len(total_ill)
+        ),
         "sda": sda(
             da_values,
             sda_threshold,
@@ -457,7 +461,7 @@ def daylight_metrics(
         "ase": ase(
             ase_values,
             ase_hours,
-        ),
+        ) if ase_values is not None else float("nan"),
     }
 
 
@@ -498,7 +502,10 @@ def metrics_for_group(
         for npy_file in aperture_group["direct_npy"]
     }
     missing_total = sorted(set(direct_files) - set(total_files))
-    missing_direct = sorted(set(total_files) - set(direct_files))
+    # Only the enhanced recipe writes direct files.
+    missing_direct = sorted(
+        set(total_files) - set(direct_files)
+    ) if len(direct_files) > 0 else []
     if len(missing_total) > 0 or len(missing_direct) > 0:
         raise ValueError(
             "Total and direct npy files must have matching grid names. "
@@ -508,7 +515,7 @@ def metrics_for_group(
     return {
         grid_name: daylight_metrics(
             load_npy(total_files[grid_name]),
-            load_npy(direct_files[grid_name]),
+            load_npy(direct_files[grid_name]) if len(direct_files) > 0 else None,
             sun_up_hours,
             schedule,
             da_threshold=da_threshold,

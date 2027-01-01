@@ -269,7 +269,7 @@ def shadow_calculation(
 
 
 def sizing_parameter(
-    ddy_file: Optional["PathLike[str]"] = None,
+    ddy_file: Optional[Union[str, "PathLike[str]"]] = None,
     filter_ddays: Optional[Literal[False, 0, 1, 2]] = None,
     heating_fac: Optional[float] = None,
     cooling_fac: Optional[float] = None,
@@ -311,12 +311,14 @@ def sizing_parameter(
     )
 
     if ddy_file is not None:
+        # Upstream needs text.
+        ddy_path = str(ddy_file)
         if filter_ddays == 1:
-            sizing.add_from_ddy_996_004(ddy_file)
+            sizing.add_from_ddy_996_004(ddy_path)
         elif filter_ddays == 2:
-            sizing.add_from_ddy_990_010(ddy_file)
+            sizing.add_from_ddy_990_010(ddy_path)
         else:
-            sizing.add_from_ddy(ddy_file)
+            sizing.add_from_ddy(ddy_path)
 
     if eff_standard is not None:
         sizing.efficiency_standard = EFF_STANDARDS[eff_standard]

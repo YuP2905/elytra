@@ -201,6 +201,7 @@ This mode can only read and process existing results. It cannot run new Energy o
 | [usage_ex_1.py](usage_ex_1.py) | Mode 1: Energy simulation and point-in-time daylight simulation |
 | [usage_ex_2.py](usage_ex_2.py) | Mode 2: Energy simulation and annual daylight simulation with hourly illuminance |
 | [usage_ex_3.py](usage_ex_3.py) | Several Energy simulations in a loop, with a log file |
+| [usage_ex_4.py](usage_ex_4.py) | Drawings with the official library `ladybug_display`: hourly temperature and daylight factor |
 
 Radiance functions with a `weather` parameter accept an EPW file, a WEA file, or a Ladybug `Wea` object.
 

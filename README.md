@@ -51,7 +51,7 @@ For an editable development installation, run this in the source folder:
 uv sync
 ```
 
-These commands install `elytra` and its Python dependencies. Python 3.12 is required. The Ladybug Tools packages are those of the formal [Ladybug Tools 1.10.0 release](https://discourse.ladybug.tools/t/ladybug-tools-for-grasshopper-1-10-0-release/40026).
+These commands install `elytra` and its Python dependencies. Python 3.12 is required. The Ladybug Tools packages have the same versions as the official [Ladybug Tools 1.10.0 release](https://github.com/ladybug-tools/lbt-grasshopper/wiki/1.4-Compatibility-Matrix).
 
 The Python package itself does not include the OpenStudio, EnergyPlus, or Radiance runtimes. To run new Energy or Radiance simulations, the engines have to be available as described in [Runtime Modes](#runtime-modes).
 

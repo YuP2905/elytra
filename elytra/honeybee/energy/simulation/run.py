@@ -57,6 +57,7 @@ from ..._warning import (
     message_level,
 )
 from ...core.engine import delete_paths, run_engine
+from ...core.files import check_input_file
 
 import re
 import json
@@ -395,27 +396,39 @@ def _write_idf(
 
 def _result_files(
     folder: Path,
-) -> Tuple[
-    Optional[str], Optional[str], Optional[str], Optional[str], Optional[str]
-]:
-    """Find the results of EnergyPlus and delete the files that nobody needs.
+    silent: bool,
+) -> "RunIDFResult":
+    """Check the results of EnergyPlus and delete the files that nobody needs.
 
-    找出 EnergyPlus 的结果文件, 并删除不需要的文件.
+    检查 EnergyPlus 的结果, 并删除不需要的文件.
 
     Args:
         folder: Folder in which EnergyPlus has finished.
             EnergyPlus 已经运行结束的文件夹.
+        silent: Whether to hide the warnings of EnergyPlus.
+            是否隐藏 EnergyPlus 的警告.
 
     Returns:
-        SQL, ZSZ, RDD, HTML, and ERR result files.
-        SQL, ZSZ, RDD, HTML 和 ERR 结果文件.
+        SQL, ZSZ, RDD, and HTML result files.
+        SQL, ZSZ, RDD 和 HTML 结果文件.
     """
-    files = output_energyplus_files(str(folder))
-    # Without the SQL file, the values are only in the files to delete.
-    # 没有 SQL 文件时, 数值只存在于要删除的文件里.
-    if files[0] is not None:
-        delete_paths(folder / name for name in _ENERGYPLUS_FILES)
-    return files
+    _check_sim_err(folder / "eplusout.err", silent)
+
+    sql, zsz, rdd, html, _ = output_energyplus_files(str(folder))
+    # Without the SQL file, the values are only in the files that are deleted below.
+    # 没有 SQL 文件时, 数值只存在于下面要删除的文件里.
+    if sql is None:
+        raise RuntimeError(
+            f"EnergyPlus simulation did not generate an SQL file: {folder}"
+        )
+    delete_paths(folder / name for name in _ENERGYPLUS_FILES)
+
+    return {
+        "sql": Path(sql),
+        "zsz": Path(zsz) if zsz is not None else None,
+        "rdd": Path(rdd) if rdd is not None else None,
+        "html": Path(html) if html is not None else None,
+    }
 
 
 def _run_idf(
@@ -423,9 +436,7 @@ def _run_idf(
     epw_path: Path,
     silent: bool,
     leave: Optional[bool],
-) -> Tuple[
-    Optional[str], Optional[str], Optional[str], Optional[str], Optional[str]
-]:
+) -> "RunIDFResult":
     """Run EnergyPlus in the folder of an IDF file.
 
     在 IDF 文件所在的文件夹里运行 EnergyPlus.
@@ -441,8 +452,8 @@ def _run_idf(
             完成后是否保留进度条.
 
     Returns:
-        SQL, ZSZ, RDD, HTML, and ERR result files.
-        SQL, ZSZ, RDD, HTML 和 ERR 结果文件.
+        SQL, ZSZ, RDD, and HTML result files.
+        SQL, ZSZ, RDD 和 HTML 结果文件.
     """
     folder = Path(
         prepare_idf_for_simulation(str(idf_path.absolute()), str(epw_path))
@@ -480,7 +491,7 @@ def _run_idf(
         _check_sim_err(folder / "eplusout.err", silent)
         raise RuntimeError(f"EnergyPlus failed in '{folder}':\n{failure}")
 
-    return _result_files(folder)
+    return _result_files(folder, silent)
 
 
 def _run_osw(
@@ -489,7 +500,7 @@ def _run_osw(
     leave: Optional[bool],
     *,
     measures_only: bool = True,
-) -> Tuple[Optional[str], Optional[str]]:
+) -> Tuple[Optional[Path], Path]:
     """Run an OpenStudio workflow in the folder of its OSW file.
 
     在 OSW 文件所在的文件夹里运行 OpenStudio 工作流.
@@ -505,8 +516,8 @@ def _run_osw(
             是否只生成 IDF 文件, 不运行 EnergyPlus.
 
     Returns:
-        OSM and IDF files.
-        OSM 和 IDF 文件.
+        OSM file, if OpenStudio wrote one, and IDF file.
+        OSM 文件 (OpenStudio 没有写入时为 ``None``) 和 IDF 文件.
     """
     openstudio_exe = energy_folders.openstudio_exe
     if openstudio_exe is None:
@@ -559,14 +570,14 @@ def _run_osw(
         with suppress(OSError):
             (osw_path.parent / name).rmdir()
 
-    osm = str(osm_file) if osm_file.is_file() else None
     if not original_idf_file.is_file():
-        return osm, None
-
+        raise RuntimeError(
+            f"OpenStudio workflow did not generate an IDF file: {osw_path}"
+        )
     # OpenStudio changes in.idf for its own run, so take the original.
     # OpenStudio 为自己的运行修改了 in.idf, 所以使用原文件.
     original_idf_file.replace(idf_file)
-    return osm, str(idf_file)
+    return osm_file if osm_file.is_file() else None, idf_file
 
 
 @contextmanager
@@ -613,31 +624,26 @@ def _upstream_messages() -> Generator[None]:
 
 
 def _check_sim_err(
-    err_file: Optional[Union[str, "PathLike[str]"]],
+    err_file: Path,
     silent: bool,
-) -> Optional[str]:
+) -> None:
     """Log the problems in an EnergyPlus ERR file and raise on fatal errors.
 
     把 EnergyPlus ERR 文件里的问题写入日志, 遇到致命错误时抛出异常.
 
     Args:
-        err_file: Optional EnergyPlus ERR file path.
-            可选的 EnergyPlus ERR 文件路径.
+        err_file: EnergyPlus ERR file. It does not have to exist.
+            EnergyPlus 的 ERR 文件, 可以不存在.
         silent: Whether to hide the warnings. Severe errors are always shown.
             是否隐藏警告, 严重错误始终显示.
 
     Returns:
-        ERR file contents when an ERR file exists, otherwise ``None``.
-        ERR 文件的内容, 没有 ERR 文件时为 ``None``.
+        None.
     """
-    if err_file is None:
-        return None
+    if not err_file.is_file():
+        return
 
-    err_path = Path(err_file)
-    if not err_path.is_file():
-        return None
-
-    err = Err(str(err_path))
+    err = Err(str(err_file))
     severe_errors = cast(
         List[str],
         err.severe_errors
@@ -681,8 +687,6 @@ def _check_sim_err(
                     f"EnergyPlus: {line.split('** Warning **')[1].strip()}",
                 )
 
-    return err.file_contents
-
 
 @_upstream_messages()
 def write_hbjson_2_osm(
@@ -722,22 +726,13 @@ def write_hbjson_2_osm(
         Generated OSM, OSW, IDF, and optional simulation parameter file paths.
         生成的 OSM, OSW, IDF 文件路径, 以及可选的模拟参数文件路径.
     """
-    hbjson_path = Path(hbjson_file)
-    if not hbjson_path.is_file() or hbjson_path.suffix.lower() != ".hbjson":
-        raise FileNotFoundError(
-            f"HBJSON file '{hbjson_file}' does not exist or is not a valid HBJSON file."
-        )
+    hbjson_path = check_input_file(hbjson_file, ".hbjson")
     hb_model = cast(Model, Model.from_hbjson(
         str(hbjson_path),
         cleanup_irrational=True,
     ))
 
-    epw_path = Path(epw_file).absolute()
-    if not epw_path.is_file() or epw_path.suffix.lower() != ".epw":
-        raise FileNotFoundError(
-            f"EPW file '{epw_file}' does not exist or is not a valid EPW file."
-        )
-
+    epw_path = check_input_file(epw_file, ".epw").absolute()
 
     if sim_par is None:
         sim_par = SimulationParameter()
@@ -885,11 +880,7 @@ def run_energy_simulation(
         Generated OSM, IDF, SQL, ZSZ, RDD, HTML, and ERR result paths.
         OSM, IDF, SQL, ZSZ, RDD, HTML 和 ERR 文件的路径.
     """
-    epw_path = Path(epw_file)
-    if not epw_path.is_file() or epw_path.suffix.lower() != ".epw":
-        raise FileNotFoundError(
-            f"EPW file '{epw_file}' does not exist or is not a valid EPW file."
-        )
+    epw_path = check_input_file(epw_file, ".epw")
 
     osm_path = ops_files.get("osm")
     osw_path = ops_files.get("osw")
@@ -904,22 +895,14 @@ def run_energy_simulation(
     # efficiency standard.
     # 只有 OpenStudio 还需要执行 measure 或节能标准时, 才有 OSW 文件.
     if osw_path is not None and osw_path.is_file():
-        osm_file, idf_file = _run_osw(
+        new_osm_path, idf_path = _run_osw(
             osw_path,
             silent,
             leave,
             measures_only=False,
         )
-
-        if idf_file is None:
-            raise RuntimeError(
-                f"OpenStudio simulation did not generate an IDF file: {osw_path}"
-            )
-
-        osm_path = Path(osm_file) if osm_file is not None else osm_path
-        idf_path = Path(idf_file)
-
-        sql, zsz, rdd, html, err = _result_files(idf_path.parent)
+        osm_path = new_osm_path or osm_path
+        files = _result_files(idf_path.parent, silent)
 
     else:
         if idf_path is None or not idf_path.is_file():
@@ -927,34 +910,14 @@ def run_energy_simulation(
                 f"OpenStudio IDF file '{idf_path}' does not exist."
                 " Run write_hbjson_2_osm(...) first."
             )
-        sql, zsz, rdd, html, err = _run_idf(
-            idf_path,
-            epw_path,
-            silent,
-            leave,
-        )
+        files = _run_idf(idf_path, epw_path, silent, leave)
 
-    err = Path(err) if err is not None else None
-    _check_sim_err(err, silent)
-
-    if sql is None:
-        raise RuntimeError(
-            f"EnergyPlus simulation did not generate an SQL file: {idf_path}"
-        )
-
-    sql = Path(sql)
-    zsz = Path(zsz) if zsz is not None else None
-    rdd = Path(rdd) if rdd is not None else None
-    html = Path(html) if html is not None else None
-
+    err_path = files["sql"].with_name("eplusout.err")
     return {
         "osm": osm_path,
         "idf": idf_path,
-        "sql": sql,
-        "zsz": zsz,
-        "rdd": rdd,
-        "html": html,
-        "err": err,
+        **files,
+        "err": err_path if err_path.is_file() else None,
     }
 
 def run_idf_simulation(
@@ -1002,26 +965,7 @@ def run_idf_simulation(
     idf_copy = output_folder / "in.idf"
     _write_idf(source, idf_copy, add_str)
 
-    sql, zsz, rdd, html, err = _run_idf(idf_copy, Path(epw_path), silent, leave)
-
-    err = Path(err) if err is not None else None
-    _check_sim_err(err, silent)
-    if sql is None:
-        raise RuntimeError(
-            f"EnergyPlus simulation did not generate an SQL file: {idf_copy}"
-        )
-
-    sql = Path(sql)
-    zsz = Path(zsz) if zsz is not None else None
-    rdd = Path(rdd) if rdd is not None else None
-    html = Path(html) if html is not None else None
-
-    return {
-        "sql": sql,
-        "zsz": zsz,
-        "rdd":  rdd,
-        "html": html,
-    }
+    return _run_idf(idf_copy, Path(epw_path), silent, leave)
 
 
 def run_osw_simulation(
@@ -1056,51 +1000,20 @@ def run_osw_simulation(
         Generated OSM, IDF, SQL, ZSZ, RDD, and HTML result paths.
         OSM, IDF, SQL, ZSZ, RDD 和 HTML 文件的路径.
     """
-    osw_path = Path(osw_file)
-    if not osw_path.is_file() or osw_path.suffix.lower() != ".osw":
-        raise FileNotFoundError(
-            f"OpenStudio OSW file '{osw_file}' does not exist or is not a valid OSW file."
-        )
+    osw_path = check_input_file(osw_file, ".osw")
+    epw_path = check_input_file(epw_file, ".epw")
 
-    epw_path = Path(epw_file)
-    if not epw_path.is_file() or epw_path.suffix.lower() != ".epw":
-        raise FileNotFoundError(
-            f"EPW file '{epw_file}' does not exist or is not a valid EPW file."
-        )
-
-    osm, idf = _run_osw(osw_path, silent, leave)
-
-    osm_path = Path(osm) if osm is not None else None
-    idf_path = Path(idf) if idf is not None else None
-
-    if osm_path is None or not osm_path.is_file():
+    osm_path, idf_path = _run_osw(osw_path, silent, leave)
+    if osm_path is None:
         raise RuntimeError(
             f"OpenStudio workflow did not generate an OSM file: {osw_path}"
         )
-
-    if idf_path is None or not idf_path.is_file():
-        raise RuntimeError(
-            f"OpenStudio workflow did not generate an IDF file: {osw_path}"
-        )
-
     _write_idf(idf_path, idf_path, add_str)
-
-    sql, zsz, rdd, html, err = _run_idf(idf_path, epw_path, silent, leave)
-
-    _check_sim_err(err, silent)
-
-    if sql is None:
-        raise RuntimeError(
-            f"EnergyPlus simulation did not generate an SQL file: {idf_path}"
-        )
 
     return {
         "osm": osm_path,
         "idf": idf_path,
-        "sql": Path(sql),
-        "zsz": Path(zsz) if zsz is not None else None,
-        "rdd": Path(rdd) if rdd is not None else None,
-        "html": Path(html) if html is not None else None,
+        **_run_idf(idf_path, epw_path, silent, leave),
     }
 
 
@@ -1137,17 +1050,8 @@ def run_osm_simulation(
         Generated IDF, SQL, ZSZ, RDD, and HTML result paths.
         IDF, SQL, ZSZ, RDD 和 HTML 文件的路径.
     """
-    osm_path = Path(osm_file).absolute()
-    if not osm_path.is_file() or osm_path.suffix.lower() != ".osm":
-        raise FileNotFoundError(
-            f"OSM file does not exist or is not an OSM file: {osm_path}"
-        )
-
-    epw_path = Path(epw_file).absolute()
-    if not epw_path.is_file() or epw_path.suffix.lower() != ".epw":
-        raise FileNotFoundError(
-            f"EPW file does not exist or is not an EPW file: {epw_path}"
-        )
+    osm_path = check_input_file(osm_file, ".osm").absolute()
+    epw_path = check_input_file(epw_file, ".epw").absolute()
 
     osm_dir = osm_path.parent
     osw_dir = Path(folder).absolute() if folder is not None else osm_dir
@@ -1177,34 +1081,10 @@ def run_osm_simulation(
         encoding="utf-8",
     )
 
-    _, idf_file = _run_osw(osw_path, silent, leave)
-
-    if idf_file is None:
-        raise RuntimeError(
-            f"OpenStudio CLI did not generate an IDF file: {osw_path}"
-        )
-
-    idf_path = Path(idf_file)
-    if not idf_path.is_file():
-        raise RuntimeError(
-            f"IDF file was not generated: {idf_path}"
-        )
-
+    _, idf_path = _run_osw(osw_path, silent, leave)
     _write_idf(idf_path, idf_path, add_str)
-
-    sql, zsz, rdd, html, err = _run_idf(idf_path, epw_path, silent, leave)
-
-    _check_sim_err(err, silent)
-
-    if sql is None:
-        raise RuntimeError(
-            f"EnergyPlus simulation did not generate an SQL file: {idf_path}"
-        )
 
     return {
         "idf": idf_path,
-        "sql": Path(sql),
-        "zsz": Path(zsz) if zsz is not None else None,
-        "rdd": Path(rdd) if rdd is not None else None,
-        "html": Path(html) if html is not None else None,
+        **_run_idf(idf_path, epw_path, silent, leave),
     }

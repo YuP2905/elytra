@@ -20,7 +20,8 @@ from honeybee_radiance.lightsource.sky import (
     CertainIrradiance,
 )
 from ladybug.wea import Wea
-from pathlib import Path
+
+from ..core.files import check_input_file
 
 
 def wea_from_epw(
@@ -44,15 +45,10 @@ def wea_from_epw(
         A Ladybug WEA object.
         Ladybug 的 Wea 对象.
     """
-    epw = Path(epw_file)
-    if not epw.exists() or epw.suffix.lower() != ".epw":
-        raise FileNotFoundError(
-            f"EPW file '{epw_file}' does not exist or is not a valid EPW file."
-        )
     hoys = (hoys,) if isinstance(hoys, (int, float)) else hoys
 
     wea = Wea.from_epw_file(
-        epw_file,
+        check_input_file(epw_file, ".epw"),
         timestep,
     )
     if hoys is not None and len(hoys) > 0:

@@ -140,20 +140,6 @@ class SimulationFiles(TypedDict):
     idf: Optional[Path]
     sim_params: Optional[Path]
 
-class EnergySimulationResult(TypedDict):
-    """Result files of ``run_energy_simulation``.
-
-    ``run_energy_simulation`` 的结果文件.
-    """
-
-    osm: Path
-    idf: Path
-    sql: Path
-    zsz: Optional[Path]
-    rdd: Optional[Path]
-    html: Optional[Path]
-    err: Optional[Path]
-
 class RunIDFResult(TypedDict):
     """Result files of ``run_idf_simulation``.
 
@@ -165,31 +151,29 @@ class RunIDFResult(TypedDict):
     rdd: Optional[Path]
     html: Optional[Path]
 
-class RunOSWResult(TypedDict):
-    """Result files of ``run_osw_simulation``.
-
-    ``run_osw_simulation`` 的结果文件.
-    """
-
-    osm: Path
-    idf: Path
-    sql: Path
-    zsz: Optional[Path]
-    rdd: Optional[Path]
-    html: Optional[Path]
-
-
-class RunOSMResult(TypedDict):
+class RunOSMResult(RunIDFResult):
     """Result files of ``run_osm_simulation``.
 
     ``run_osm_simulation`` 的结果文件.
     """
 
     idf: Path
-    sql: Path
-    zsz: Optional[Path]
-    rdd: Optional[Path]
-    html: Optional[Path]
+
+class RunOSWResult(RunOSMResult):
+    """Result files of ``run_osw_simulation``.
+
+    ``run_osw_simulation`` 的结果文件.
+    """
+
+    osm: Path
+
+class EnergySimulationResult(RunOSWResult):
+    """Result files of ``run_energy_simulation``.
+
+    ``run_energy_simulation`` 的结果文件.
+    """
+
+    err: Optional[Path]
 
 
 class EnergyResultName(StrEnum):

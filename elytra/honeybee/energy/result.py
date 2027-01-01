@@ -6,6 +6,7 @@
 from __future__ import annotations
 from typing import (
     Dict,
+    Iterable,
     List,
     Optional,
     Sequence,
@@ -44,6 +45,7 @@ from tqdm import tqdm
 import numpy as np
 
 from ...logger import logger
+from ..core.files import check_input_file
 from .config import (
     ENERGY_OUTPUTS,
     FACE_OUTPUTS,
@@ -356,50 +358,29 @@ def _separate_service_hot_water(
         del results[EnergyResultName.HEATING]
 
 
-def load_energy_sql_room_results(
-    sql_path: Union[str, "PathLike[str]"],
-    is_processing_print: bool = True,
-) -> "EnergyResultMap":
-    """Load room-level energy use results from an EnergyPlus SQL file.
+def _load_outputs[Name: str](
+    sql_obj: SQLiteResult,
+    outputs: Iterable[Tuple[Name, Union[str, Tuple[str, ...]]]],
+    is_processing_print: bool,
+) -> Dict[Name, "EnergyOutputResult"]:
+    """Load all results of one group that the SQL file contains.
 
-    从 EnergyPlus 的 SQL 文件读取各房间的能耗结果.
+    读取一组结果, 跳过 SQL 文件里没有的结果.
 
     Args:
-        sql_path: EnergyPlus SQL result file.
-            EnergyPlus 的 SQL 结果文件.
+        sql_obj: Opened SQL result file.
+            已经打开的 SQL 结果文件.
+        outputs: Result names and their EnergyPlus output names.
+            结果名称和对应的 EnergyPlus 输出名称.
         is_processing_print: Whether to print missing output messages.
             缺少某项输出时是否显示日志.
 
     Returns:
-        Energy result names mapped to numeric arrays or Ladybug data
-        collections. ``hot_water`` is the energy use of the water heaters. Without
-        them, it is the heat of the hot water that the rooms use.
-        以能耗名称为键, 值为数组或 Ladybug 数据集合. ``hot_water`` 是热水器的能耗,
-        没有热水器时是房间所用热水的热量.
+        Result names mapped to numeric arrays or Ladybug data collections.
+        以结果名称为键, 值为数组或 Ladybug 数据集合.
     """
-    sql_path = Path(sql_path)
-
-    if not sql_path.exists():
-        raise FileNotFoundError(f"SQL file not found: {sql_path}")
-
-    if not sql_path.is_file():
-        raise ValueError(
-            f"Expected a SQL file,"
-            f" but got a directory: {sql_path}"
-        )
-
-    if sql_path.suffix.lower() not in {".sql", }:
-        raise ValueError(f"Expected SQL file, got: {sql_path.suffix}")
-
-    sql_obj = SQLiteResult(str(sql_path))
-
-    results: "EnergyResultMap" = {}
-
-    for r_name, o_name in tqdm(
-        ENERGY_OUTPUTS.items(),
-        desc="Loading Energy Results",
-        leave=False,
-    ):
+    results: Dict[Name, "EnergyOutputResult"] = {}
+    for r_name, o_name in outputs:
         # r_name: result name
         # o_name: output name
         # r_name: 结果名称
@@ -422,9 +403,41 @@ def load_energy_sql_room_results(
                 )
             continue
 
-        new_res = format_sql_result(res)
-        results[r_name] = new_res
+        results[r_name] = format_sql_result(res)
 
+    return results
+
+
+def load_energy_sql_room_results(
+    sql_path: Union[str, "PathLike[str]"],
+    is_processing_print: bool = True,
+) -> "EnergyResultMap":
+    """Load room-level energy use results from an EnergyPlus SQL file.
+
+    从 EnergyPlus 的 SQL 文件读取各房间的能耗结果.
+
+    Args:
+        sql_path: EnergyPlus SQL result file.
+            EnergyPlus 的 SQL 结果文件.
+        is_processing_print: Whether to print missing output messages.
+            缺少某项输出时是否显示日志.
+
+    Returns:
+        Energy result names mapped to numeric arrays or Ladybug data
+        collections. ``hot_water`` is the energy use of the water heaters. Without
+        them, it is the heat of the hot water that the rooms use.
+        以能耗名称为键, 值为数组或 Ladybug 数据集合. ``hot_water`` 是热水器的能耗,
+        没有热水器时是房间所用热水的热量.
+    """
+    results = _load_outputs(
+        SQLiteResult(str(check_input_file(sql_path, ".sql"))),
+        tqdm(
+            ENERGY_OUTPUTS.items(),
+            desc="Loading Energy Results",
+            leave=False,
+        ),
+        is_processing_print,
+    )
     _separate_service_hot_water(results)
     return results
 
@@ -484,47 +497,16 @@ def load_energy_sql_faces_results(
         Face result names mapped to numeric arrays or Ladybug data collections.
         以面的结果名称为键, 值为数组或 Ladybug 数据集合.
     """
-    sql_path = Path(sql_path)
-
-    if not sql_path.exists():
-        raise FileNotFoundError(f"SQL file not found: {sql_path}")
-
-    if not sql_path.is_file():
-        raise ValueError(
-            f"Expected a SQL file,"
-            f" but got a directory: {sql_path}"
-        )
-
-    if sql_path.suffix.lower() not in {".sql", }:
-        raise ValueError(f"Expected SQL file, got: {sql_path.suffix}")
-
-    sql_obj = SQLiteResult(str(sql_path))
-
-    results: "FaceResultMap" = {}
-    for r_name, o_name in tqdm(
-        FACE_OUTPUTS.items(),
-        desc="Loading Face Results",
-        leave=False
-    ):
-        try:
-            res = cast(
-                "SqlResultList",
-                sql_obj.data_collections_by_output_name(o_name),
-            )
-        except Exception as e:
-            logger.error(
-                f"Error occurred while loading result '{r_name}': {e}"
-            )
-            continue
-
-        if not res:
-            if is_processing_print:
-                logger.info(
-                    f"Result '{r_name}' has no data for output names: {o_name}"
-                )
-            continue
-
-        results[r_name] = format_sql_result(res)
+    sql_obj = SQLiteResult(str(check_input_file(sql_path, ".sql")))
+    results = _load_outputs(
+        sql_obj,
+        tqdm(
+            FACE_OUTPUTS.items(),
+            desc="Loading Face Results",
+            leave=False,
+        ),
+        is_processing_print,
+    )
 
     try:
         opaque_energy_flow = cast(
@@ -600,45 +582,12 @@ def load_energy_sql_comfort_results(
         collections.
         以舒适度结果名称为键, 值为数组或 Ladybug 数据集合.
     """
-    sql_path = Path(sql_path)
+    return _load_outputs(
+        SQLiteResult(str(check_input_file(sql_path, ".sql"))),
+        COMFORT_OUTPUTS.items(),
+        is_processing_print,
+    )
 
-    if not sql_path.exists():
-        raise FileNotFoundError(f"SQL file not found: {sql_path}")
-
-    if not sql_path.is_file():
-        raise ValueError(
-            f"Expected a SQL file,"
-            f" but got a directory: {sql_path}"
-        )
-
-    if sql_path.suffix.lower() not in {".sql", }:
-        raise ValueError(f"Expected SQL file, got: {sql_path.suffix}")
-
-    sql_obj = SQLiteResult(str(sql_path))
-    results: "ComfortResultMap" = {}
-
-    for r_name, o_name in COMFORT_OUTPUTS.items():
-        try:
-            res = cast(
-                "SqlResultList",
-                sql_obj.data_collections_by_output_name(o_name),
-            )
-        except Exception as e:
-            logger.error(
-                f"Error occurred while loading comfort result '{r_name}': {e}"
-            )
-            continue
-
-        if not res:
-            if is_processing_print:
-                logger.info(
-                    f"Result '{r_name}' has no data for output names: {o_name}"
-                )
-            continue
-
-        results[r_name] = format_sql_result(res)
-
-    return results
 
 def load_eui(
     sql_path: Union[str, "PathLike[str]"],
@@ -655,24 +604,9 @@ def load_eui(
         EUI summary values including floor areas, total energy, and end uses.
         EUI 汇总结果, 包含建筑面积, 总能耗和分项能耗.
     """
-
-    sql_path = Path(sql_path)
-    if not sql_path.exists():
-        raise FileNotFoundError(
-            f"SQL file not found: {sql_path}"
-        )
-
-    if not sql_path.is_file():
-        raise ValueError(
-            f"Expected a SQL file, but got a directory: {sql_path}"
-        )
-
-    if sql_path.suffix.lower() not in {".sql", ".db", ".sqlite"}:
-        raise ValueError(
-            f"Expected SQL file, got: {sql_path.suffix}"
-        )
-
-    result = eui_from_sql(str(sql_path))
+    result = eui_from_sql(
+        str(check_input_file(sql_path, ".sql", ".db", ".sqlite"))
+    )
     return cast(
         "EUIResult",
         result,

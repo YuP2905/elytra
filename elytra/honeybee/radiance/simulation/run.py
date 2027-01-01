@@ -16,9 +16,9 @@ from sysconfig import get_path
 from typing import (
     Callable,
     Dict,
+    Mapping,
     NoReturn,
     Optional,
-    List,
     Tuple,
     Union,
     cast,
@@ -52,6 +52,7 @@ from tqdm import tqdm
 from ..._warning import RADIANCE_RULES, message_level
 from ...core.config import recipe_environment
 from ...core.engine import delete_paths, run_engine
+from ...core.files import check_input_file
 from ..config import (
     DEFAULT_ANNUAL_DAYLIGHT_RADIANCE_PARAMETERS,
     DEFAULT_ANNUAL_DAYLIGHT_THRESHOLDS,
@@ -157,67 +158,32 @@ def _recipe_progress() -> Callable[["tqdm[NoReturn]", str], Tuple[int, str]]:
     return read_line
 
 
-def _npy_files(
-    folder: Path,
-) -> List[Path]:
-    """Return sorted ``.npy`` files from a result folder.
-
-    返回结果文件夹里排序后的 ``.npy`` 文件.
-
-    Args:
-        folder: Result folder to search.
-            要查找的结果文件夹.
-
-    Returns:
-        Sorted ``.npy`` file paths.
-        排序后的 ``.npy`` 文件路径.
-    """
-    return sorted(folder.glob("*.npy"))
-
-
-def _res_files(
-    folder: Path,
-) -> Dict[str, Path]:
-    """Return Radiance ``.res`` files keyed by file stem.
-
-    返回 Radiance ``.res`` 文件, 以不含扩展名的文件名为键.
-
-    Args:
-        folder: Result folder to search.
-            要查找的结果文件夹.
-
-    Returns:
-        ``.res`` file paths keyed by file stem.
-        ``.res`` 文件路径, 以不含扩展名的文件名为键.
-    """
-    return {
-        res_file.stem: res_file
-        for res_file in sorted(folder.glob("*.res"))
-    }
-
-
 def _run_recipe(
-    recipe: Recipe,
+    recipe_name: str,
+    inputs: Mapping[str, object],
     settings: Optional[RecipeSettings],
     *,
     folder: Optional[Union[str, "PathLike[str]"]],
     radiance_check: bool,
     silent: bool,
     leave: Optional[bool],
-) -> Path:
-    """Run one lbt-recipes recipe and return its project folder.
+) -> Tuple[Path, Path]:
+    """Run one lbt-recipes recipe.
 
     This does the same as ``Recipe.run``, which cannot show a progress bar. Of a
     successful run, only the results stay, unless ``reload_old`` is set. After a
     failure, all files stay.
 
-    运行一个 lbt-recipes 的 recipe, 并返回它的项目文件夹. 作用和 ``Recipe.run`` 相同, 但
-    ``Recipe.run`` 不能显示进度条. 成功后只保留结果文件, 设置了 ``reload_old`` 时除外.
+    运行一个 lbt-recipes 的 recipe. 作用和 ``Recipe.run`` 相同, 但 ``Recipe.run``
+    不能显示进度条. 成功后只保留结果文件, 设置了 ``reload_old`` 时除外.
     失败后保留所有文件.
 
     Args:
-        recipe: Recipe with all required input values assigned.
-            已经设置好所有必需输入的 recipe.
+        recipe_name: Name of the recipe in lbt-recipes.
+            recipe 在 lbt-recipes 里的名称.
+        inputs: Values of the recipe inputs by their names. ``None`` keeps the default
+            of the recipe.
+            以名称为键的 recipe 输入值. ``None`` 表示使用 recipe 的默认值.
         settings: lbt-recipes run settings.
             lbt-recipes 的运行设置.
         folder: Recipe project folder. It has priority over the one in the settings.
@@ -230,8 +196,8 @@ def _run_recipe(
             完成后是否保留进度条.
 
     Returns:
-        Recipe project folder.
-        recipe 的项目文件夹.
+        Project folder, and the simulation folder inside it.
+        项目文件夹, 以及其中的模拟文件夹.
     """
     if _QUEENBEE_PATH is None:
         raise FileNotFoundError(
@@ -239,6 +205,11 @@ def _run_recipe(
         )
     if radiance_check:
         check_radiance_date()
+
+    recipe = Recipe(recipe_name)
+    for input_name, value in inputs.items():
+        recipe.input_value_by_name(input_name, value)
+
     if settings is None:
         settings = RecipeSettings()
     if folder is None:
@@ -249,7 +220,7 @@ def _run_recipe(
     workers = cast(int, settings.workers)
 
     project_folder = Path(folder).absolute()
-    simulation_folder = _simulation_folder(recipe, project_folder)
+    simulation_folder = project_folder / cast(str, recipe.simulation_id)
     # Otherwise the recipe would skip the steps whose files already exist.
     # 否则 recipe 会跳过已有文件的步骤.
     if simulation_folder.is_dir() and not settings.reload_old:
@@ -290,7 +261,7 @@ def _run_recipe(
         simulation_folder,
         None,
         _recipe_progress(),
-        total=_step_count(Path(cast(str, recipe.path))),
+        total=_step_count(Path(recipe.path)),
         # The exit code is 0 even if a step fails.
         # 即使某个步骤失败, 退出码也是 0.
         success_text="This progress looks :)",
@@ -310,33 +281,7 @@ def _run_recipe(
                 if path.name not in _RESULT_NAMES
             ]
         )
-    return project_folder
-
-
-def _simulation_folder(
-    recipe: Recipe,
-    project_folder: Path,
-) -> Path:
-    """Return the simulation folder of a recipe.
-
-    返回 recipe 的模拟文件夹.
-
-    Args:
-        recipe: Recipe whose ``simulation_id`` is the name of the folder.
-            recipe, 它的 ``simulation_id`` 就是文件夹名称.
-        project_folder: Recipe project folder.
-            recipe 的项目文件夹.
-
-    Returns:
-        Simulation folder path.
-        模拟文件夹路径.
-    """
-    simulation_id = cast(Optional[str], recipe.simulation_id)
-    if simulation_id is None:
-        raise RuntimeError(
-            "Radiance recipe did not return a simulation id."
-        )
-    return project_folder / simulation_id
+    return project_folder, simulation_folder
 
 
 def _recipe_weather_value(
@@ -357,12 +302,7 @@ def _recipe_weather_value(
     if isinstance(weather, Wea):
         return weather
 
-    weather_path = Path(weather)
-    if not weather_path.is_file() or weather_path.suffix.lower() not in {".wea", ".epw"}:
-        raise FileNotFoundError(
-            f"WEA input '{weather}' does not exist or is not a valid WEA/EPW file."
-        )
-    return str(weather_path)
+    return str(check_input_file(weather, ".wea", ".epw"))
 
 
 def _write_data_inputs(
@@ -452,10 +392,10 @@ def _annual_groups(
             "folder": group_folder,
             "total_dir": total_dir,
             "direct_dir": direct_dir,
-            "total_npy": _npy_files(total_dir),
+            "total_npy": sorted(total_dir.glob("*.npy")),
             # Only the enhanced recipe writes them.
             # 只有 enhanced recipe 会写这些文件.
-            "direct_npy": _npy_files(direct_dir),
+            "direct_npy": sorted(direct_dir.glob("*.npy")),
         }
 
     if len(aperture_groups) == 0:
@@ -526,66 +466,25 @@ def run_annual(
         Paths and aperture group metadata for the recipe run.
         各结果文件夹的路径和每个窗组的结果文件.
     """
-    hbjson_path = Path(hbjson_file)
-    if not hbjson_path.is_file() or hbjson_path.suffix.lower() != ".hbjson":
-        raise FileNotFoundError(
-            f"HBJSON file '{hbjson_file}' does not exist or is not a valid HBJSON file."
-        )
-    weather_value = _recipe_weather_value(weather)
-    if isinstance(weather_value, Wea) and weather_value.timestep != 1:
+    if isinstance(weather, Wea) and weather.timestep != 1:
         raise ValueError("Annual daylight needs a WEA with one value per hour.")
 
-    recipe = Recipe(
-        "annual-daylight-enhanced"
-        if enhanced
-        else "annual-daylight"
-    )
-
-    recipe.input_value_by_name(
-        "model",
-        str(hbjson_path),
-    )
-    recipe.input_value_by_name(
-        "wea",
-        weather_value,
-    )
-
-    recipe.input_value_by_name(
-        "north",
-        north,
-    )
-    recipe.input_value_by_name(
-        "thresholds",
-        thresholds,
-    )
-    if schedule is not None:
-        recipe.input_value_by_name(
-            "schedule",
-            str(schedule)
-            if isinstance(schedule, (str, PathLike))
-            else schedule,
-        )
-
-    recipe.input_value_by_name(
-        "grid-filter",
-        grid_filter,
-    )
-    recipe.input_value_by_name(
-        "radiance-parameters",
-        radiance_parameters,
-    )
-
-    project_folder = _run_recipe(
-        recipe,
+    project_folder, simulation_folder = _run_recipe(
+        "annual-daylight-enhanced" if enhanced else "annual-daylight",
+        {
+            "model": str(check_input_file(hbjson_file, ".hbjson")),
+            "wea": _recipe_weather_value(weather),
+            "north": north,
+            "thresholds": thresholds,
+            "schedule": str(schedule) if isinstance(schedule, PathLike) else schedule,
+            "grid-filter": grid_filter,
+            "radiance-parameters": radiance_parameters,
+        },
         settings,
         folder=folder,
         radiance_check=radiance_check,
         silent=silent,
         leave=leave,
-    )
-    simulation_folder = _simulation_folder(
-        recipe,
-        project_folder,
     )
 
     results_folder = simulation_folder / "results"
@@ -645,58 +544,27 @@ def run_pit_grid(
         Paths and result file metadata for the recipe run.
         各结果文件夹和结果文件的路径.
     """
-    hbjson_path = Path(hbjson_file)
-    if not hbjson_path.is_file() or hbjson_path.suffix.lower() != ".hbjson":
-        raise FileNotFoundError(
-            f"HBJSON file '{hbjson_file}' does not exist or is not a valid HBJSON file."
-        )
-
-    recipe = Recipe("point-in-time-grid")
-    recipe.input_value_by_name(
-        "model",
-        str(hbjson_path),
-    )
-    recipe.input_value_by_name(
-        "sky",
-        sky,
-    )
-    recipe.input_value_by_name(
-        "metric",
-        metric,
-    )
-    recipe.input_value_by_name(
-        "grid-filter",
-        grid_filter,
-    )
-    recipe.input_value_by_name(
-        "radiance-parameters",
-        radiance_parameters,
-    )
-
-    project_folder = _run_recipe(
-        recipe,
+    project_folder, simulation_folder = _run_recipe(
+        "point-in-time-grid",
+        {
+            "model": str(check_input_file(hbjson_file, ".hbjson")),
+            "sky": sky,
+            "metric": metric,
+            "grid-filter": grid_filter,
+            "radiance-parameters": radiance_parameters,
+        },
         settings,
         folder=folder,
         radiance_check=radiance_check,
         silent=silent,
         leave=leave,
     )
-    simulation_folder = _simulation_folder(
-        recipe,
-        project_folder,
-    )
 
-    results_folders = [
-        simulation_folder / "results" / "pit",
-    ]
-    grids_info = [
-        results_folder / "grids_info.json"
-        for results_folder in results_folders
-    ]
-    result_files: Dict[str, Path] = {}
-    for results_folder in results_folders:
-        result_files.update(_res_files(results_folder))
-
+    results_folder = simulation_folder / "results" / "pit"
+    result_files = {
+        res_file.stem: res_file
+        for res_file in sorted(results_folder.glob("*.res"))
+    }
     if len(result_files) == 0:
         raise RuntimeError(
             f"No point-in-time result files were found in {simulation_folder}."
@@ -705,8 +573,8 @@ def run_pit_grid(
     return {
         "project_folder": project_folder,
         "simulation_folder": simulation_folder,
-        "results": results_folders,
-        "grids_info": grids_info,
+        "results": [results_folder],
+        "grids_info": [results_folder / "grids_info.json"],
         "result_files": result_files,
     }
 
@@ -752,38 +620,18 @@ def run_daylight_factor(
         Project folder, simulation folder, and daylight factor result folder.
         项目文件夹, 模拟文件夹和采光系数结果文件夹.
     """
-    hbjson_path = Path(hbjson_file)
-    if not hbjson_path.is_file() or hbjson_path.suffix.lower() != ".hbjson":
-        raise FileNotFoundError(
-            f"HBJSON file '{hbjson_file}' does not exist or is not a valid HBJSON file."
-        )
-
-    recipe = Recipe("daylight-factor")
-    recipe.input_value_by_name(
-        "model",
-        str(hbjson_path),
-    )
-    recipe.input_value_by_name(
-        "grid-filter",
-        grid_filter,
-    )
-    recipe.input_value_by_name(
-        "radiance-parameters",
-        radiance_parameters,
-    )
-
-    project_folder = _run_recipe(
-        recipe,
+    project_folder, simulation_folder = _run_recipe(
+        "daylight-factor",
+        {
+            "model": str(check_input_file(hbjson_file, ".hbjson")),
+            "grid-filter": grid_filter,
+            "radiance-parameters": radiance_parameters,
+        },
         settings,
         folder=folder,
         radiance_check=radiance_check,
         silent=silent,
         leave=leave,
-    )
-
-    simulation_folder = _simulation_folder(
-        recipe,
-        project_folder,
     )
     return {
         "project_folder": project_folder,
@@ -848,55 +696,22 @@ def run_annual_irradiance(
         项目文件夹, 模拟文件夹, 原始辐照度文件夹, 以及平均辐照度,
         峰值辐照度和累计辐射量文件夹.
     """
-    hbjson_path = Path(hbjson_file)
-    if not hbjson_path.is_file() or hbjson_path.suffix.lower() != ".hbjson":
-        raise FileNotFoundError(
-            f"HBJSON file '{hbjson_file}' does not exist or is not a valid HBJSON file."
-        )
-    weather_value = _recipe_weather_value(weather)
-
-    recipe = Recipe("annual-irradiance")
-    recipe.input_value_by_name(
-        "model",
-        str(hbjson_path),
-    )
-    recipe.input_value_by_name(
-        "wea",
-        weather_value,
-    )
-    recipe.input_value_by_name(
-        "timestep",
-        timestep,
-    )
-    recipe.input_value_by_name(
-        "output-type",
-        output_type,
-    )
-    recipe.input_value_by_name(
-        "north",
-        north,
-    )
-    recipe.input_value_by_name(
-        "grid-filter",
-        grid_filter,
-    )
-    recipe.input_value_by_name(
-        "radiance-parameters",
-        radiance_parameters,
-    )
-
-    project_folder = _run_recipe(
-        recipe,
+    project_folder, simulation_folder = _run_recipe(
+        "annual-irradiance",
+        {
+            "model": str(check_input_file(hbjson_file, ".hbjson")),
+            "wea": _recipe_weather_value(weather),
+            "timestep": timestep,
+            "output-type": output_type,
+            "north": north,
+            "grid-filter": grid_filter,
+            "radiance-parameters": radiance_parameters,
+        },
         settings,
         folder=folder,
         radiance_check=radiance_check,
         silent=silent,
         leave=leave,
-    )
-
-    simulation_folder = _simulation_folder(
-        recipe,
-        project_folder,
     )
     return {
         "project_folder": project_folder,
@@ -966,55 +781,22 @@ def run_cumulative_radiation(
         cumulative radiation folder.
         项目文件夹, 模拟文件夹, 平均辐照度文件夹和累计辐射量文件夹.
     """
-    hbjson_path = Path(hbjson_file)
-    if not hbjson_path.is_file() or hbjson_path.suffix.lower() != ".hbjson":
-        raise FileNotFoundError(
-            f"HBJSON file '{hbjson_file}' does not exist or is not a valid HBJSON file."
-        )
-    weather_value = _recipe_weather_value(weather)
-
-    recipe = Recipe("cumulative-radiation")
-    recipe.input_value_by_name(
-        "model",
-        str(hbjson_path),
-    )
-    recipe.input_value_by_name(
-        "wea",
-        weather_value,
-    )
-    recipe.input_value_by_name(
-        "timestep",
-        timestep,
-    )
-    recipe.input_value_by_name(
-        "sky-density",
-        sky_density,
-    )
-    recipe.input_value_by_name(
-        "north",
-        north,
-    )
-    recipe.input_value_by_name(
-        "grid-filter",
-        grid_filter,
-    )
-    recipe.input_value_by_name(
-        "radiance-parameters",
-        radiance_parameters,
-    )
-
-    project_folder = _run_recipe(
-        recipe,
+    project_folder, simulation_folder = _run_recipe(
+        "cumulative-radiation",
+        {
+            "model": str(check_input_file(hbjson_file, ".hbjson")),
+            "wea": _recipe_weather_value(weather),
+            "timestep": timestep,
+            "sky-density": sky_density,
+            "north": north,
+            "grid-filter": grid_filter,
+            "radiance-parameters": radiance_parameters,
+        },
         settings,
         folder=folder,
         radiance_check=radiance_check,
         silent=silent,
         leave=leave,
-    )
-
-    simulation_folder = _simulation_folder(
-        recipe,
-        project_folder,
     )
     return {
         "project_folder": project_folder,
@@ -1074,47 +856,20 @@ def run_direct_sun_hours(
         and cumulative sun-hours result folder.
         项目文件夹, 模拟文件夹, 逐时直射日照文件夹和累计日照小时数文件夹.
     """
-    hbjson_path = Path(hbjson_file)
-    if not hbjson_path.is_file() or hbjson_path.suffix.lower() != ".hbjson":
-        raise FileNotFoundError(
-            f"HBJSON file '{hbjson_file}' does not exist or is not a valid HBJSON file."
-        )
-    weather_value = _recipe_weather_value(weather)
-
-    recipe = Recipe("direct-sun-hours")
-    recipe.input_value_by_name(
-        "model",
-        str(hbjson_path),
-    )
-    recipe.input_value_by_name(
-        "wea",
-        weather_value,
-    )
-    recipe.input_value_by_name(
-        "timestep",
-        timestep,
-    )
-    recipe.input_value_by_name(
-        "north",
-        north,
-    )
-    recipe.input_value_by_name(
-        "grid-filter",
-        grid_filter,
-    )
-
-    project_folder = _run_recipe(
-        recipe,
+    project_folder, simulation_folder = _run_recipe(
+        "direct-sun-hours",
+        {
+            "model": str(check_input_file(hbjson_file, ".hbjson")),
+            "wea": _recipe_weather_value(weather),
+            "timestep": timestep,
+            "north": north,
+            "grid-filter": grid_filter,
+        },
         settings,
         folder=folder,
         radiance_check=radiance_check,
         silent=silent,
         leave=leave,
-    )
-
-    simulation_folder = _simulation_folder(
-        recipe,
-        project_folder,
     )
     return {
         "project_folder": project_folder,

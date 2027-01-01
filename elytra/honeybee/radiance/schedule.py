@@ -22,6 +22,11 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
     from .typing import ScheduleInput
 
+# An hour is occupied if the schedule is at least 0.1, as in the official Grasshopper
+# components.
+# 时间表的数值达到 0.1 就算使用时间, 和官方 Grasshopper 组件相同.
+_OCCUPIED = 0.1
+
 
 def schedule_array(
     schedule: "ScheduleInput",
@@ -115,11 +120,9 @@ def sun_up_mask(
         raise ValueError(
             f"Schedule must contain 8760 values. Got {schedule_values.shape[0]}."
         )
-    # As in the official Grasshopper components, 0.1 or more is occupied.
-    # 和官方 Grasshopper 组件相同, 数值达到 0.1 就算使用时间.
     return cast(
         "NDArray[np.bool_]",
-        schedule_values[sun_up_hours] >= 0.1,
+        schedule_values[sun_up_hours] >= _OCCUPIED,
     )
 
 
@@ -141,7 +144,7 @@ def sun_down_hours(
         Number of occupied hours outside the sun-up hours.
         没有阳光的使用小时数.
     """
-    total_occupied = int(np.count_nonzero(schedule_values >= 0.1))
+    total_occupied = int(np.count_nonzero(schedule_values >= _OCCUPIED))
     sun_up_occupied = int(
         np.count_nonzero(
             sun_up_mask(

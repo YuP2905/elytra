@@ -8,6 +8,7 @@ from __future__ import annotations
 from contextlib import redirect_stderr
 from io import StringIO
 from typing import (
+    Callable,
     Dict,
     Optional,
     TYPE_CHECKING,
@@ -41,7 +42,7 @@ if message_level(RADIANCE_RULES, _printed.getvalue()) >= logging.WARNING:
 
 if TYPE_CHECKING:
     from pathlib import Path
-    from numpy.typing import NDArray
+    from numpy.typing import ArrayLike, NDArray
 
     from .typing import (
         AnnualGroupResult,
@@ -64,10 +65,67 @@ from .utils import (
 )
 
 
-# honeybee-radiance-postprocess returns percent, and calculates on the GPU if CuPy
-# works. These functions return fractions from 0 to 1 as NumPy arrays.
-# honeybee-radiance-postprocess 返回百分比, CuPy 可用时在 GPU 上计算.
-# 这里的函数返回 0 到 1 的比例, 类型为 NumPy 数组.
+def _to_numpy(
+    values: "ArrayLike",
+) -> "NDArray[np.float32]":
+    """Convert the values of a metric to a NumPy array.
+
+    honeybee-radiance-postprocess calculates on the GPU if CuPy works.
+
+    把指标的数值转换成 NumPy 数组. CuPy 可用时, honeybee-radiance-postprocess
+    在 GPU 上计算.
+
+    Args:
+        values: NumPy or CuPy array.
+            NumPy 或 CuPy 数组.
+
+    Returns:
+        Float32 NumPy array.
+        float32 类型的 NumPy 数组.
+    """
+    if POSTPROCESS_IS_GPU:
+        values = postprocess_np.asnumpy(values)
+    return np.asarray(values, dtype=np.float32)
+
+
+def _occupied_fraction(
+    metric: Callable[..., "NDArray[np.float64]"],
+    daylight_ill: "NDArray[np.float32]",
+    occupied_hours: Optional[int],
+    **options: float,
+) -> "NDArray[np.float32]":
+    """Calculate one metric of honeybee-radiance-postprocess for each sensor.
+
+    计算每个传感器的一项 honeybee-radiance-postprocess 指标.
+
+    Args:
+        metric: Function of honeybee-radiance-postprocess that returns percent.
+            honeybee-radiance-postprocess 的函数, 返回百分比.
+        daylight_ill: Illuminance matrix ordered as sensors by timesteps.
+            照度矩阵, 行为传感器, 列为时间步.
+        occupied_hours: Number of occupied hours used as denominator. Defaults to the
+            number of timesteps.
+            作为分母的使用小时数, 默认为时间步数.
+        **options: Thresholds and other options of the function.
+            该函数的阈值和其他选项.
+
+    Returns:
+        Fraction of the occupied hours from 0 to 1 for each sensor.
+        每个传感器占使用时间的比例, 范围 0 到 1.
+    """
+    if occupied_hours is None:
+        occupied_hours = daylight_ill.shape[1]
+    if occupied_hours <= 0:
+        raise ValueError("occupied_hours must be greater than 0.")
+
+    percent = metric(
+        postprocess_np.asarray(daylight_ill),
+        total_occ=occupied_hours,
+        **options,
+    )
+    return _to_numpy(percent / 100.0)
+
+
 def da_map(
     daylight_ill: "NDArray[np.float32]",
     threshold: float = 300.0,
@@ -90,25 +148,11 @@ def da_map(
         DA fraction values for each sensor.
         每个传感器的 DA, 范围 0 到 1.
     """
-    if occupied_hours is None:
-        occupied_hours = daylight_ill.shape[1]
-    if occupied_hours <= 0:
-        raise ValueError("occupied_hours must be greater than 0.")
-
-    result = da_array2d(
-        cast("NDArray[np.float32]", postprocess_np.asarray(daylight_ill)),
-        total_occ=occupied_hours,
+    return _occupied_fraction(
+        da_array2d,
+        daylight_ill,
+        occupied_hours,
         threshold=threshold,
-    )
-    if POSTPROCESS_IS_GPU:
-        result = postprocess_np.asnumpy(cast("NDArray[np.float32]", result))
-
-    return cast(
-        "NDArray[np.float32]",
-        np.asarray(
-            result / 100.0,
-            dtype=np.float32,
-        ),
     )
 
 
@@ -134,25 +178,11 @@ def cda_map(
         Continuous DA fraction values for each sensor.
         每个传感器的 cDA, 范围 0 到 1.
     """
-    if occupied_hours is None:
-        occupied_hours = daylight_ill.shape[1]
-    if occupied_hours <= 0:
-        raise ValueError("occupied_hours must be greater than 0.")
-
-    result = cda_array2d(
-        cast("NDArray[np.float32]", postprocess_np.asarray(daylight_ill)),
-        total_occ=occupied_hours,
+    return _occupied_fraction(
+        cda_array2d,
+        daylight_ill,
+        occupied_hours,
         threshold=threshold,
-    )
-    if POSTPROCESS_IS_GPU:
-        result = postprocess_np.asnumpy(cast("NDArray[np.float32]", result))
-
-    return cast(
-        "NDArray[np.float32]",
-        np.asarray(
-            result / 100.0,
-            dtype=np.float32,
-        ),
     )
 
 
@@ -181,26 +211,12 @@ def udi_map(
         UDI fraction values for each sensor.
         每个传感器的 UDI, 范围 0 到 1.
     """
-    if occupied_hours is None:
-        occupied_hours = daylight_ill.shape[1]
-    if occupied_hours <= 0:
-        raise ValueError("occupied_hours must be greater than 0.")
-
-    result = udi_array2d(
-        cast("NDArray[np.float32]", postprocess_np.asarray(daylight_ill)),
-        total_occ=occupied_hours,
+    return _occupied_fraction(
+        udi_array2d,
+        daylight_ill,
+        occupied_hours,
         min_t=lower_threshold,
         max_t=upper_threshold,
-    )
-    if POSTPROCESS_IS_GPU:
-        result = postprocess_np.asnumpy(cast("NDArray[np.float32]", result))
-
-    return cast(
-        "NDArray[np.float32]",
-        np.asarray(
-            result / 100.0,
-            dtype=np.float32,
-        ),
     )
 
 
@@ -231,24 +247,12 @@ def udi_low_map(
     """
     if occupied_hours is None:
         occupied_hours = daylight_ill.shape[1] + sun_down_hours
-    if occupied_hours <= 0:
-        raise ValueError("occupied_hours must be greater than 0.")
-
-    result = udi_lower_array2d(
-        cast("NDArray[np.float32]", postprocess_np.asarray(daylight_ill)),
-        total_occ=occupied_hours,
+    return _occupied_fraction(
+        udi_lower_array2d,
+        daylight_ill,
+        occupied_hours,
         min_t=lower_threshold,
         sun_down_occ_hours=sun_down_hours,
-    )
-    if POSTPROCESS_IS_GPU:
-        result = postprocess_np.asnumpy(cast("NDArray[np.float32]", result))
-
-    return cast(
-        "NDArray[np.float32]",
-        np.asarray(
-            result / 100.0,
-            dtype=np.float32,
-        ),
     )
 
 
@@ -274,25 +278,11 @@ def udi_up_map(
         Higher-than-UDI fraction values for each sensor.
         每个传感器高于 UDI 上限的占比, 范围 0 到 1.
     """
-    if occupied_hours is None:
-        occupied_hours = daylight_ill.shape[1]
-    if occupied_hours <= 0:
-        raise ValueError("occupied_hours must be greater than 0.")
-
-    result = udi_upper_array2d(
-        cast("NDArray[np.float32]", postprocess_np.asarray(daylight_ill)),
-        total_occ=occupied_hours,
+    return _occupied_fraction(
+        udi_upper_array2d,
+        daylight_ill,
+        occupied_hours,
         max_t=upper_threshold,
-    )
-    if POSTPROCESS_IS_GPU:
-        result = postprocess_np.asnumpy(cast("NDArray[np.float32]", result))
-
-    return cast(
-        "NDArray[np.float32]",
-        np.asarray(
-            result / 100.0,
-            dtype=np.float32,
-        ),
     )
 
 
@@ -335,20 +325,11 @@ def ase_map(
         Direct-sun hours above threshold for each sensor.
         每个传感器直射照度超过阈值的小时数.
     """
-    _, result = ase_array2d(
-        cast("NDArray[np.float32]", postprocess_np.asarray(direct_ill)),
+    _, hours = ase_array2d(
+        postprocess_np.asarray(direct_ill),
         direct_threshold=threshold,
     )
-    if POSTPROCESS_IS_GPU:
-        result = postprocess_np.asnumpy(cast("NDArray[np.float32]", result))
-
-    return cast(
-        "NDArray[np.float32]",
-        np.asarray(
-            result,
-            dtype=np.float32,
-        ),
-    )
+    return _to_numpy(hours)
 
 
 def ase(
@@ -486,11 +467,11 @@ def daylight_metrics(
     # The matrices only contain the hours with sun, but occupied hours without sun also
     # count in the denominator.
     # 矩阵只包含有阳光的小时, 但没有阳光的使用时间也要计入分母.
-    occupied_hours = int(np.count_nonzero(schedule_values >= 0.1))
     sun_down_hour_count = sun_down_hours(
         schedule_values,
         sun_up_hours,
     )
+    occupied_hours = int(np.count_nonzero(occupied_mask)) + sun_down_hour_count
 
     occupied_total_ill = filter_schedule(
         total_ill,

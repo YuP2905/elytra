@@ -24,7 +24,6 @@ import numpy as np
 
 if TYPE_CHECKING:
     from ladybug.analysisperiod import AnalysisPeriod
-    from ladybug.dt import DateTime
     from ladybug.header import Header
     from ladybug.sunpath import Sun
     from ladybug.datatype.base import DataTypeBase
@@ -110,8 +109,12 @@ def data_datetimes(
 
     Returns:
         HOY for hourly data, day of the year for daily data, or month for monthly data.
+        For monthly-per-hour data, HOY on the first day of the month.
         逐时数据为 HOY, 逐日数据为全年第几天, 逐月数据为月份.
+        逐月逐时数据为每月 1 日对应时刻的 HOY.
     """
+    # HourlyContinuousCollection is a subclass of it.
+    # HourlyContinuousCollection 是它的子类.
     if isinstance(data, HourlyDiscontinuousCollection):
         datetimes = cast(Sequence["DateTime"], data.datetimes)
         return tuple(
@@ -120,26 +123,23 @@ def data_datetimes(
         )
 
     if isinstance(data, MonthlyPerHourCollection):
-        datetimes = cast(Sequence["DateTime"], data.datetimes)
+        # The times are not DateTime objects, but tuples of month, hour, and minute.
+        # 这里的时间不是 DateTime 对象, 而是 (月, 时, 分).
+        months_hours = cast(Sequence[Tuple[int, int, int]], data.datetimes)
+        is_leap_year = data.header.analysis_period.is_leap_year
         return tuple(
             DateTime(
-                month=dt.month,
+                month=month,
                 day=1,
-                hour=dt.hour,
-                minute=dt.minute,
+                hour=hour,
+                minute=minute,
+                leap_year=is_leap_year,
             ).hoy
-            for dt in datetimes
-        )
-
-    if isinstance(data, HourlyContinuousCollection):
-        datetimes = cast(Sequence["DateTime"], data.datetimes)
-        return tuple(
-            dt.hoy
-            for dt in datetimes
+            for month, hour, minute in months_hours
         )
 
     return tuple(
-        cast(Sequence["DateTime"], data.datetimes)
+        cast(Sequence[int], data.datetimes)
     )
 
 

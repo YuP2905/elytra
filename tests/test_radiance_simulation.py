@@ -374,7 +374,7 @@ def test_other_recipes_run_and_return_their_results(
 ) -> None:
     # Turned to the side, the window lets the low sun in as far as the sensor.
     arguments: Dict[str, object] = (
-        {} if run is run_daylight_factor else {"wea": example_epw, "north": 90}
+        {} if run is run_daylight_factor else {"weather": example_epw, "north": 90}
     )
     if run is not run_direct_sun_hours:
         # The lowest accuracy that still finds the window.

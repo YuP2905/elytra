@@ -33,7 +33,7 @@ if TYPE_CHECKING:
         PointInTimeMetric,
         SkyInput,
         SimulationScheduleInput,
-        WeaInput,
+        WeatherInput,
     )
 
 from honeybee_radiance.config import folders as radiance_folders
@@ -290,26 +290,26 @@ def _simulation_folder(
     return project_folder / simulation_id
 
 
-def _recipe_wea_value(
-    wea: "WeaInput",
+def _recipe_weather_value(
+    weather: "WeatherInput",
 ) -> Union[str, Wea]:
     """Return a WEA recipe input value from a Wea object or weather file.
 
     Args:
-        wea: Ladybug Wea object, WEA file, or EPW file.
+        weather: Ladybug Wea object, WEA file, or EPW file.
 
     Returns:
         Wea object or validated weather file path string.
     """
-    if isinstance(wea, Wea):
-        return wea
+    if isinstance(weather, Wea):
+        return weather
 
-    wea_path = Path(wea)
-    if not wea_path.is_file() or wea_path.suffix.lower() not in {".wea", ".epw"}:
+    weather_path = Path(weather)
+    if not weather_path.is_file() or weather_path.suffix.lower() not in {".wea", ".epw"}:
         raise FileNotFoundError(
-            f"WEA input '{wea}' does not exist or is not a valid WEA/EPW file."
+            f"WEA input '{weather}' does not exist or is not a valid WEA/EPW file."
         )
-    return str(wea_path)
+    return str(weather_path)
 
 
 def _write_data_inputs(
@@ -400,7 +400,7 @@ def _annual_groups(
 
 def run_annual(
     hbjson_file: Union[str, "PathLike[str]"],
-    wea: "WeaInput",
+    weather: "WeatherInput",
     settings: Optional[RecipeSettings] = None,
     north: float = 0.0,
     thresholds: str = DEFAULT_ANNUAL_DAYLIGHT_THRESHOLDS,
@@ -418,7 +418,7 @@ def run_annual(
 
     Args:
         hbjson_file: Honeybee model file.
-        wea: Ladybug Wea object, WEA file, or EPW file.
+        weather: Ladybug Wea object, WEA file, or EPW file.
         settings: lbt-recipes run settings.
         north: North angle in degrees.
         thresholds: Annual daylight threshold string.
@@ -443,8 +443,8 @@ def run_annual(
         raise FileNotFoundError(
             f"HBJSON file '{hbjson_file}' does not exist or is not a valid HBJSON file."
         )
-    wea_value = _recipe_wea_value(wea)
-    if isinstance(wea_value, Wea) and wea_value.timestep != 1:
+    weather_value = _recipe_weather_value(weather)
+    if isinstance(weather_value, Wea) and weather_value.timestep != 1:
         raise ValueError("Annual daylight needs a WEA with one value per hour.")
 
     recipe = Recipe(
@@ -459,7 +459,7 @@ def run_annual(
     )
     recipe.input_value_by_name(
         "wea",
-        wea_value,
+        weather_value,
     )
 
     recipe.input_value_by_name(
@@ -680,7 +680,7 @@ def run_daylight_factor(
 
 def run_annual_irradiance(
     hbjson_file: Union[str, "PathLike[str]"],
-    wea: "WeaInput",
+    weather: "WeatherInput",
     settings: Optional[RecipeSettings] = None,
     timestep: int = 1,
     output_type: "IrradianceOutputType" = "solar",
@@ -697,7 +697,7 @@ def run_annual_irradiance(
 
     Args:
         hbjson_file: Honeybee model file with sensor grids.
-        wea: Ladybug Wea object, WEA file, or EPW file.
+        weather: Ladybug Wea object, WEA file, or EPW file.
         settings: lbt-recipes run settings.
         timestep: Timestep of the input WEA.
         output_type: Irradiance output type, either ``solar`` or ``visible``.
@@ -722,7 +722,7 @@ def run_annual_irradiance(
         raise FileNotFoundError(
             f"HBJSON file '{hbjson_file}' does not exist or is not a valid HBJSON file."
         )
-    wea_value = _recipe_wea_value(wea)
+    weather_value = _recipe_weather_value(weather)
 
     recipe = Recipe("annual-irradiance")
     recipe.input_value_by_name(
@@ -731,7 +731,7 @@ def run_annual_irradiance(
     )
     recipe.input_value_by_name(
         "wea",
-        wea_value,
+        weather_value,
     )
     recipe.input_value_by_name(
         "timestep",
@@ -782,7 +782,7 @@ def run_annual_irradiance(
 
 def run_cumulative_radiation(
     hbjson_file: Union[str, "PathLike[str]"],
-    wea: "WeaInput",
+    weather: "WeatherInput",
     settings: Optional[RecipeSettings] = None,
     timestep: int = 1,
     sky_density: int = 1,
@@ -799,7 +799,7 @@ def run_cumulative_radiation(
 
     Args:
         hbjson_file: Honeybee model file with sensor grids.
-        wea: Ladybug Wea object, WEA file, or EPW file.
+        weather: Ladybug Wea object, WEA file, or EPW file.
         settings: lbt-recipes run settings.
         timestep: Timestep of the input WEA.
         sky_density: Tregenza sky subdivision density.
@@ -823,7 +823,7 @@ def run_cumulative_radiation(
         raise FileNotFoundError(
             f"HBJSON file '{hbjson_file}' does not exist or is not a valid HBJSON file."
         )
-    wea_value = _recipe_wea_value(wea)
+    weather_value = _recipe_weather_value(weather)
 
     recipe = Recipe("cumulative-radiation")
     recipe.input_value_by_name(
@@ -832,7 +832,7 @@ def run_cumulative_radiation(
     )
     recipe.input_value_by_name(
         "wea",
-        wea_value,
+        weather_value,
     )
     recipe.input_value_by_name(
         "timestep",
@@ -880,7 +880,7 @@ def run_cumulative_radiation(
 
 def run_direct_sun_hours(
     hbjson_file: Union[str, "PathLike[str]"],
-    wea: "WeaInput",
+    weather: "WeatherInput",
     settings: Optional[RecipeSettings] = None,
     timestep: int = 1,
     north: float = 0.0,
@@ -895,7 +895,7 @@ def run_direct_sun_hours(
 
     Args:
         hbjson_file: Honeybee model file with sensor grids.
-        wea: Ladybug Wea object, WEA file, or EPW file.
+        weather: Ladybug Wea object, WEA file, or EPW file.
         settings: lbt-recipes run settings.
         timestep: Timestep of the input WEA.
         north: North angle in degrees.
@@ -917,7 +917,7 @@ def run_direct_sun_hours(
         raise FileNotFoundError(
             f"HBJSON file '{hbjson_file}' does not exist or is not a valid HBJSON file."
         )
-    wea_value = _recipe_wea_value(wea)
+    weather_value = _recipe_weather_value(weather)
 
     recipe = Recipe("direct-sun-hours")
     recipe.input_value_by_name(
@@ -926,7 +926,7 @@ def run_direct_sun_hours(
     )
     recipe.input_value_by_name(
         "wea",
-        wea_value,
+        weather_value,
     )
     recipe.input_value_by_name(
         "timestep",

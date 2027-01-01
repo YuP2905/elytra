@@ -74,7 +74,7 @@ type SimulationScheduleInput = Union[
     "ScheduleRuleset",
     "ScheduleFixedInterval",
 ]
-type WeaInput = Union[
+type WeatherInput = Union[
     str,
     "PathLike[str]",
     "Wea",

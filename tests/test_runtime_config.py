@@ -64,16 +64,12 @@ def test_engine_folder_selects_all_engines(tmp_path: Path) -> None:
     radiance = _fake_engine(tmp_path / "radiance" / "bin", "rad")
     measures = tmp_path / "resources" / "measures"
     (measures / "openstudio_results").mkdir(parents=True)
-    gem = measures / "honeybee_openstudio_gem" / "lib"
-    (gem / "measures").mkdir(parents=True)
-    (gem / "files").mkdir()
 
     configure_runtime(tmp_path)
 
     assert energy_folders.openstudio_path == str(openstudio)
     assert energy_folders.energyplus_path == str(energyplus)
     assert energy_folders.lbt_measures_path == str(measures)
-    assert energy_folders.honeybee_openstudio_gem_path == str(gem)
     assert radiance_folders.radbin_path == str(radiance)
 
     with pytest.raises(FileNotFoundError, match="resources"):
@@ -167,7 +163,6 @@ def test_engines_match_the_ladybug_tools_release(
     assert energy_folders.openstudio_version == OS_VERSION
     assert energy_folders.energyplus_version == EP_VERSION
     assert radiance_folders.radiance_version_date == RADIANCE_DATE
-    assert energy_folders.honeybee_openstudio_gem_path is not None
 
 
 def test_default_output_folder_keeps_other_projects(

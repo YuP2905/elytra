@@ -105,7 +105,6 @@ def configure_runtime(
         energy_folders.openstudio_path = None
         energy_folders.energyplus_path = None
         energy_folders.lbt_measures_path = None
-        energy_folders.honeybee_openstudio_gem_path = None
         radiance_folders.radiance_path = None
 
     if openstudio_path is not None:

@@ -27,13 +27,6 @@ _OUTDATED_CODE = (
         r"invalid escape sequence",
         r".*honeybee_radiance_command[\\/]_command_util$",
     ),
-    # The same, for "\_" in the character art of the queenbee command line.
-    # 同上, queenbee 命令行的字符画里有 "\_".
-    (
-        SyntaxWarning,
-        r"invalid escape sequence",
-        r".*queenbee[\\/]cli[\\/]__init__$",
-    ),
     # Python 3.12 deprecated datetime.utcnow(), which run.py of a recipe still uses to
     # measure time.
     # Python 3.12 弃用了 datetime.utcnow(), recipe 的 run.py 还在用它计时.

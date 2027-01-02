@@ -524,10 +524,6 @@ def _run_osw(
         raise FileNotFoundError(
             "OpenStudio was not found. Select its folder with configure_runtime(...)."
         )
-    measure_libraries = cast(
-        Optional[str],
-        energy_folders.honeybee_openstudio_gem_path,
-    )
 
     osw_path = osw_path.absolute()
     run_folder = osw_path.parent / "run"
@@ -539,11 +535,6 @@ def _run_osw(
         "OpenStudio",
         [
             openstudio_exe,
-            *(
-                ["-I", measure_libraries]
-                if measure_libraries is not None
-                else []
-            ),
             "run",
             "--show-stdout",
             "-w",
